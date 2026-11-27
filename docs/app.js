@@ -1,0 +1,375 @@
+/* =================== SETTINGS =================== */
+// Edit config.js to connect Firebase and change the teacher code.
+import { FIREBASE_CONFIG, COLLECTION, TEACHER_CODE } from "./config.js";
+const FORMS = ["7A","7B","7C","7D","7E","7F","7G"];
+
+/* =================== CONTENT =================== */
+const DATA = {"cases": [{"num": "1", "title": "Life Expectancy", "ind": "Life expectancy (years)", "k": "64", "hk": "85", "col": "4C9F38", "focus": "The Lake Victoria region", "sdg": "3 Good health and well-being", "snap": ["The counties around Lake Victoria (e.g. Kisumu, Homa Bay, Siaya) have some of Kenya’s highest rates of malaria.", "At one big hospital in Kisumu, malaria was involved in about 60% of hospital stays for children under 5, before the malaria vaccine arrived.", "Many families live in villages far from a hospital, and medicine and transport cost money."], "tasks": ["Find the physical AND human causes that make people in the Lake Victoria region die younger (e.g. diseases, health care, water, money).", "Find or come up with at least 3 strategies that could help people in Kenya live longer.", "Find one country that has raised life expectancy or beaten a disease (e.g. how Sri Lanka or China beat malaria). What did it do?"], "search": ["malaria Kenya Lake Victoria", "malaria vaccine Kenya", "community health workers Kenya", "life expectancy Our World in Data"]}, {"num": "2", "title": "Infant Mortality", "ind": "Infant mortality (babies who die before age 1, per 1,000 births)", "k": "34", "hk": "2", "col": "4C9F38", "focus": "Turkana, north-west Kenya", "sdg": "3 Good health and well-being · 6 Clean water and sanitation", "snap": ["Turkana is a hot, dry county where many families herd animals and move to find water and grass.", "In the 2022 drought, the share of babies born with a trained nurse or midwife in Turkana fell from about 70% to about 25% (UN).", "Some mothers walk about 10 km to the nearest health centre. When animals die in a drought, families lose milk and meat, so mothers and babies go hungry."], "tasks": ["Find the physical AND human causes of so many babies dying before age 1 in Turkana (e.g. drought, distance, food, water, nurses).", "Find or come up with at least 3 strategies that could keep more babies alive.", "Find out how Hong Kong or another country lowered its infant mortality. What did it do?"], "search": ["infant mortality Kenya", "UNICEF Kenya", "Turkana mothers drought", "mobile clinics Kenya"]}, {"num": "3", "title": "Secondary Education", "ind": "% of people with secondary education", "k": "25", "hk": "82", "col": "C5192D", "focus": "Northern Kenya (e.g. Turkana, Mandera, Wajir)", "sdg": "4 Quality education · 5 Gender equality", "snap": ["In northern counties such as Turkana, Mandera and Wajir, far fewer children go to secondary school than in Nairobi.", "Schools can be very far apart, and families may need to pay for boarding, uniforms and books.", "In droughts, children may be kept at home to herd animals or fetch water, and some girls leave school early to marry or help at home."], "tasks": ["Find the physical AND human causes of so few young people in northern Kenya finishing secondary school.", "Find or come up with at least 3 strategies that could get more young people into secondary school, and keep them there.", "Find one country that got more children (especially girls) into secondary school, e.g. Bangladesh. What did it do?"], "search": ["education northern Kenya", "UNICEF Kenya education", "girls education Kenya", "school feeding Kenya"]}, {"num": "4", "title": "Poverty", "ind": "% of people in poverty", "k": "39", "hk": "20", "col": "E5243B", "focus": "The slums of Nairobi (e.g. Kibera)", "sdg": "1 No poverty · 11 Sustainable cities and communities", "snap": ["At least half of Nairobi’s people live in informal settlements (slums), squeezed onto only about 5% of the city’s housing land (UN-Habitat).", "Kibera is one of the biggest: around 170,000 to 200,000 people live there (estimates vary).", "Many homes are one room made of mud and metal sheets, with shared toilets and taps. Many adults have informal jobs with low pay that changes from day to day."], "tasks": ["Find the physical AND human causes of poverty in Nairobi’s slums (e.g. why people move there, jobs, housing, water and toilets).", "Find or come up with at least 3 strategies that could lift families out of poverty.", "Find out how Hong Kong rehoused thousands of people after the Shek Kip Mei fire in 1953. Could Kenya do something similar?"], "search": ["Kibera", "Nairobi informal settlements", "Kenya affordable housing Kibera", "Shek Kip Mei public housing"]}, {"num": "5", "title": "Unemployment", "ind": "Unemployment rate (%)", "k": "20", "hk": "3", "col": "A21942", "focus": "Young people across Kenya", "sdg": "8 Decent work and economic growth", "snap": ["Each year, about 800,000 to 1 million young Kenyans start looking for work.", "In 2024, the formal economy (jobs with a contract and steady pay) created only about 78,600 new jobs.", "More than 4 in 5 young people with work have informal jobs, such as street selling or motorbike taxis (boda-bodas), with no contract or sick pay."], "tasks": ["Find the physical AND human causes of so many young Kenyans not finding good jobs (e.g. skills, few factories, farming, droughts).", "Find or come up with at least 3 strategies that could create more and better jobs.", "Find one country that created lots of jobs for young people, e.g. South Korea or Vietnam. What did it do?"], "search": ["youth unemployment Kenya", "Kenya jobs informal sector", "Kenya tea processing jobs", "Vietnam factories jobs"]}, {"num": "6", "title": "Income (GNI per person)", "ind": "GNI per person (average income, US$)", "k": "$2,150", "hk": "$57,070", "col": "A21942", "focus": "The whole of Kenya", "sdg": "8 Decent work and economic growth · 9 Industry and infrastructure", "snap": ["Kenya earns a lot of its export money from raw tea, flowers and coffee, which sell for low prices.", "Much of the value is added in other countries, where the tea is blended, packed and branded.", "Money is lost to corruption, Kenya spends a large share of its taxes paying back loans, and droughts and floods damage farms."], "tasks": ["Find the physical AND human causes of average income being so low in Kenya.", "Find or come up with at least 3 strategies that could help Kenya and its people earn more.", "Find one country that grew richer quickly, e.g. Vietnam or Singapore. What did it do?"], "search": ["Kenya economy", "Kenya tea exports value", "Kenya corruption", "Vietnam economic growth"]}], "gq": ["Which causes are physical and which are human?", "Will this strategy improve your indicator? By how much, and how quickly?", "Who would pay, and could Kenya afford it?", "Will it still work in 10 years (e.g. with climate change or more people)?"]};
+const COLOURS = {"1":"#3f7e2f","2":"#0e6fa3","3":"#b5172a","4":"#c2372b","5":"#8f1838","6":"#b84a14"};
+const ROLES = [
+  ["Lead investigator","Keeps the team on track; makes sure every step is done."],
+  ["Evidence officer","Finds facts and figures; checks where they come from."],
+  ["Stakeholder officer","Works out who wins and who loses from each strategy."],
+  ["Pitch lead","Plans the Summit pitch so that every member speaks."]];
+const STEPS = [
+  ["1","Understand your indicator","Lesson 1",["Compare your indicator in Kenya and Hong Kong","Explain the physical AND human causes in your focus place","Use at least 2 facts or figures"]],
+  ["2","Link to the SDGs","Lesson 1",["Name at least 2 SDGs linked to your indicator","Explain WHY your indicator holds back each goal"]],
+  ["3","Research and judge strategies","Lesson 2",["Find or come up with at least 3 strategies","Give a + AND a − for each: social, economic and environmental","Say who wins and who loses"]],
+  ["4","Design your plan","Lesson 3",["Choose, combine or improve the best strategy, or create your own","Explain what, where, who does it and who pays","Say which SDG(s) it will help"]],
+  ["5","Predict and act","Lesson 3",["Predict your indicator in 5 years and in 10 years","Give one risk, and how you will reduce it","Suggest one action WE can take from Hong Kong as global citizens"]],
+  ["6","Present it","Lessons 4–5",["Make your proposal (choose a format)","Give a 3-minute pitch at the Kenya 2030 Summit; everyone speaks"]]];
+const FORMATS = [["Written proposal","A 1–2 page report to the UN, with headings, a map and a table of evidence."],["Infographic poster","An A3 poster with icons, a map, a graph and short captions."],["News report video","A 2-minute news report from Kenya, with “interviews” of the people affected."],["Model or annotated map","A 3D model or large map of the place, labelled to show your plan."],["Campaign leaflet or web page","A leaflet or one-page website persuading people to fund your plan."],["Our own idea","Ask your teacher first."]];
+const RULES = ["3 minutes, then 2 minutes of questions from the panel","Every member speaks","Write a script and practise it, but at the Summit your script cannot be in your hand","Maximum 6 slides (including a title slide)","Maximum 20 words per slide: key words only","Every slide has an image, map or graph","Speak to the audience, not to the board"];
+const SLIDES = [
+  ["Title","15 s","Team name, indicator, place","Map of Kenya","We are … and we want to improve Kenya’s …"],
+  ["Our indicator and why","35 s","Kenya vs HK figures, physical + human causes","Graph or photo","In Kenya it is … but in Hong Kong it is … This is because …"],
+  ["The SDGs","25 s","SDG numbers + icons","SDG icons","This holds back SDG … because …"],
+  ["Strategies we judged","40 s","3 strategies, + and −","Table or icons","We looked at … It helps … but …"],
+  ["Our plan","45 s","What, where, who, who pays","Map or diagram","Our plan is … It is the best because …"],
+  ["The future and our action","20 s","Indicator in 5 and 10 years, 1 risk, HK action","Timeline","In 10 years, our indicator will be … From Hong Kong, we can …"]];
+const REHEARSE = ["We have written a script and each person knows their part","We have checked every slide: max 20 words and a picture","We have timed it: under 3 minutes","We have practised once WITH the script","We have practised twice WITHOUT the script, looking at the audience","We have answered the three panel questions out loud"];
+const MS = [
+  ["A. The indicator, its causes and the SDGs","Steps 1–2",["Clearly explains why the indicator is worse in Kenya than in Hong Kong, using physical AND human causes with facts. At least 2 SDGs linked with clear reasons.","Physical and human causes explained with some facts; SDGs linked with some reasons. One part is less developed.","Causes named but not fully explained, or only physical OR human; SDGs named with little explanation.","A few causes listed with no explanation; SDGs missing or wrong."]],
+  ["B. Judging strategies","Step 3",["At least 3 strategies judged, good AND bad (social, economic, environmental), with evidence. Compares who wins and who loses.","3 strategies judged, but one impact or viewpoint is less developed, or the evidence is general.","Fewer than 3 strategies, or described more than judged; mostly positives.","One strategy described, with no judgement."]],
+  ["C. The proposal","Steps 4–5",["A realistic, detailed plan (what, where, who, who pays) linked to the SDGs. Predicts the indicator in 5 and 10 years, a risk with a solution, and a global citizen action. Creative and well organised.","A clear plan linked to the SDGs with some predictions; the risk or global citizen action is less developed.","The plan is general and predictions are vague; some parts are missing.","The plan is unclear or unrealistic; most parts are missing."]],
+  ["D. The presentation","Step 6",["Confident and clear, with no script. Slides follow the rules. Everyone speaks, about 3 minutes, and questions are answered well with evidence.","Clear, with little reading; slides mostly follow the rules; most members speak.","Partly clear; some reading from the slides; too many words; not everyone speaks.","Hard to follow; mostly read aloud; slides break the rules."]]];
+const BANDFILL = ["#e2efda","#deeaf6","#fff2cc","#fce4d6"];
+const GLOSSARY = [["indicator","指标","a measure that shows how developed a place is"],["development gap","发展差距","the difference in wealth and quality of life between places"],["physical cause","自然原因","a cause from nature, e.g. drought, floods, disease"],["human cause","人为原因","a cause from people’s actions, e.g. corruption, poor roads"],["strategy","策略","a plan to solve a problem"],["stakeholder","利益相关者","a person or group affected by a plan"],["sustainable","可持续的","can carry on for a long time without using everything up or causing lasting harm"],["SDG","可持续发展目标","one of the UN’s 17 Sustainable Development Goals for 2030"],["social","社会的","about people: health, education, safety, fairness"],["economic","经济的","about money and jobs"],["environmental","环境的","about land, water, air and wildlife"],["global citizen","全球公民","someone who cares about and acts on world problems"]];
+const CAUSES = "drought · floods · malaria · locusts · poor infrastructure · corruption · primary industries · colonialism · terrorism";
+
+/* =================== STORAGE =================== */
+// One document per team. Each field is saved on its own, so team members typing on different iPads do not overwrite each other.
+const store = await (async () => {
+  if (FIREBASE_CONFIG) {
+    try {
+      const appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+      const fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+      const app = appMod.initializeApp(FIREBASE_CONFIG);
+      const db = fs.getFirestore(app);
+      const ref = id => fs.doc(db, COLLECTION, id);
+      return {
+        online: true,
+        async get(id){ const s = await fs.getDoc(ref(id)); return s.exists() ? s.data() : {}; },
+        async set(id, key, value){ await fs.setDoc(ref(id), {[key]: value, _updated: fs.serverTimestamp()}, {merge:true}); },
+        watch(id, cb){ return fs.onSnapshot(ref(id), s => cb(s.exists() ? s.data() : {})); }
+      };
+    } catch (e) { console.error("Firebase failed, using this device instead", e); }
+  }
+  const K = id => "k2030:" + id;
+  const read = id => { try { return JSON.parse(localStorage.getItem(K(id)) || "{}"); } catch(e){ return {}; } };
+  return {
+    online: false,
+    async get(id){ return read(id); },
+    async set(id, key, value){ const d = read(id); d[key] = value; try { localStorage.setItem(K(id), JSON.stringify(d)); } catch(e){} },
+    watch(){ return () => {}; }
+  };
+})();
+
+/* =================== HELPERS =================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const app = $("#app"), statusEl = $("#status");
+let doc = {}, docId = null, unwatch = () => {}, timers = {};
+function setStatus(t){ statusEl.textContent = t; }
+function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("on"); setTimeout(()=>el.classList.remove("on"), 1800); }
+const baseStatus = () => store.online ? "Saved online" : "Saved on this device";
+
+function save(key, value, now=false){
+  doc[key] = value;
+  setStatus("Saving…");
+  clearTimeout(timers[key]);
+  const go = async () => { try { await store.set(docId, key, value); setStatus(baseStatus()); } catch(e){ setStatus("Not saved – check your connection"); } updateDots(); };
+  if (now) go(); else timers[key] = setTimeout(go, 600);
+}
+
+// field builders
+const ta = (id, label, ph="", help="", rows=3) => `<div><label class="f" for="${id}">${label}${help?`<span class="help">${help}</span>`:""}</label><textarea id="${id}" data-k="${id}" rows="${rows}" placeholder="${esc(ph)}"></textarea></div>`;
+const tx = (id, label, ph="", help="") => `<div><label class="f" for="${id}">${label}${help?`<span class="help">${help}</span>`:""}</label><input type="text" id="${id}" data-k="${id}" placeholder="${esc(ph)}"></div>`;
+const who = tab => `<div class="who"><label for="who_${tab}">Who worked on this tab?</label><input type="text" id="who_${tab}" data-k="who_${tab}" placeholder="Write your names"></div>`;
+
+/* =================== ROUTER =================== */
+window.addEventListener("hashchange", route);
+function route(){
+  unwatch(); unwatch = () => {};
+  const parts = location.hash.replace(/^#\/?/,"").split("/").filter(Boolean);
+  const [form, cnum, tab] = parts;
+  if (!form || !FORMS.includes(form)) return home();
+  const c = DATA.cases.find(x => x.num === cnum);
+  if (!c) return formPage(form);
+  workbook(form, c, tab || "mission");
+}
+function crumbs(items){
+  $("#crumbs").innerHTML = items.map((it,i)=> it[1] ? `<a href="${it[1]}">${esc(it[0])}</a>` : `<span>${esc(it[0])}</span>`).join('<span class="sep">›</span>');
+}
+
+/* =================== HOME =================== */
+function home(){
+  crumbs([["Home"]]); setStatus(store.online ? "Online" : "This device only");
+  document.title = "Kenya 2030 Team Log";
+  app.innerHTML = `
+  <section class="hero">
+    <h2>Welcome, UN advisers</h2>
+    <p>Your team has four lessons to improve one of Kenya’s development indicators, then pitch your plan at the Kenya 2030 Summit.</p>
+  </section>
+  <p class="label">Step 1: choose your form</p>
+  <div class="forms">${FORMS.map(f=>`<button class="formbtn" onclick="location.hash='#/${f}'">${f}</button>`).join("")}</div>`;
+}
+
+/* =================== FORM PAGE =================== */
+async function formPage(form){
+  crumbs([["Home","#/"],[form]]); document.title = `${form} · Kenya 2030`;
+  app.innerHTML = `<p class="label">Step 2: open your team’s case file</p><div class="cases" id="cases"></div>`;
+  const wrap = $("#cases");
+  wrap.innerHTML = DATA.cases.map(c => `
+    <button class="casecard" onclick="location.hash='#/${form}/${c.num}'" aria-label="Case file ${c.num}: ${esc(c.title)}">
+      <div class="band" style="background:${COLOURS[c.num]}"><small>Case file ${c.num}</small><b>${esc(c.title)}</b></div>
+      <div class="body">
+        <div class="vs"><div class="k"><small>Kenya</small><strong>${esc(c.k)}</strong></div><div class="h"><small>Hong Kong</small><strong>${esc(c.hk)}</strong></div></div>
+        <div class="meta">Focus: ${esc(c.focus)}</div>
+        <div class="meta" id="tn${c.num}">&nbsp;</div>
+        <div class="bar" aria-hidden="true"><i id="pb${c.num}"></i></div>
+      </div>
+    </button>`).join("");
+  for (const c of DATA.cases){
+    try{
+      const d = await store.get(`${form}_${c.num}`);
+      const total = STEPS.reduce((a,s)=>a+s[3].length,0);
+      const done = STEPS.reduce((a,s)=>a+s[3].filter((_,i)=>d[`chk_${s[0]}_${i}`]).length,0);
+      $("#pb"+c.num).style.width = Math.round(done/total*100)+"%";
+      if (d.team_name) $("#tn"+c.num).textContent = "Team: " + d.team_name;
+    }catch(e){}
+  }
+}
+
+/* =================== WORKBOOK =================== */
+const TABS = [
+  ["mission","Our team"],["case","Case file"],["indicator","Steps 1–2: Why?"],["research","Step 3: Strategies"],
+  ["plan","Steps 4–5: Our plan"],["pitch","Step 6: Pitch"],["checklist","Checklist"],["marks","Mark scheme"],["words","Key words"]];
+
+async function workbook(form, c, tab){
+  docId = `${form}_${c.num}`;
+  crumbs([["Home","#/"],[form,`#/${form}`],[`Case ${c.num}: ${c.title}`]]);
+  document.title = `${form} · ${c.title}`;
+  document.documentElement.style.setProperty("--accentc", COLOURS[c.num]);
+  setStatus("Loading…");
+  doc = await store.get(docId).catch(()=>({}));
+  setStatus(baseStatus());
+  const active = TABS.some(t=>t[0]===tab) ? tab : "mission";
+  app.innerHTML = `
+    <div class="casehead" style="background:${COLOURS[c.num]}">
+      <div><p>${esc(form)} · Case file ${c.num}</p><h2>${esc(c.title)}</h2></div>
+      <p>Kenya <b>${esc(c.k)}</b> vs Hong Kong <b>${esc(c.hk)}</b> · ${esc(c.focus)}</p>
+      <p id="teamline" style="margin-left:auto"></p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Log sections">
+      ${TABS.map(([id,name])=>`<button class="tab" role="tab" id="tab-${id}" aria-controls="panel" aria-selected="${id===active}" tabindex="${id===active?0:-1}" data-tab="${id}">${name}<span class="dot" data-dot="${id}"></span></button>`).join("")}
+    </div>
+    <section class="panel" id="panel" role="tabpanel" aria-labelledby="tab-${active}"></section>`;
+  document.querySelectorAll(".tab").forEach(b=>{
+    b.onclick = () => { location.hash = `#/${form}/${c.num}/${b.dataset.tab}`; };
+    b.onkeydown = e => {
+      const tabs=[...document.querySelectorAll(".tab")]; let i=tabs.indexOf(b);
+      if (e.key==="ArrowRight") i=(i+1)%tabs.length; else if (e.key==="ArrowLeft") i=(i-1+tabs.length)%tabs.length; else return;
+      e.preventDefault(); tabs[i].focus(); tabs[i].click();
+    };
+  });
+  renderPanel(active, c, form);
+  document.getElementById("tab-"+active).scrollIntoView({block:"nearest",inline:"center"});
+  unwatch = store.watch(docId, d => {
+    doc = d;
+    document.querySelectorAll("[data-k]").forEach(el => { if (el !== document.activeElement) fill(el); });
+    refreshDynamic(); updateDots();
+  });
+}
+
+function renderPanel(tab, c, form){
+  const P = $("#panel");
+  const nextPrev = () => {
+    const i = TABS.findIndex(t=>t[0]===tab);
+    const prev = TABS[i-1], next = TABS[i+1];
+    return `<div class="navbtns">${prev?`<a class="btn ghost" href="#/${form}/${c.num}/${prev[0]}">← ${prev[1]}</a>`:"<span></span>"}${next?`<a class="btn" href="#/${form}/${c.num}/${next[0]}">${next[1]} →</a>`:""}</div>`;
+  };
+  const V = {
+  mission: () => `
+    <h3>Our team</h3><p class="intro">Fill this in first. Everyone helps with every step.</p>
+    ${tx("team_name","Team name","e.g. The Lake Victoria Taskforce")}
+    <div class="sec" style="margin-top:16px"><h4>Roles</h4>
+      <table class="t"><thead><tr><th>Role</th><th>What you do</th><th style="width:34%">Name</th></tr></thead><tbody>
+      ${ROLES.map((r,i)=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td><input type="text" aria-label="${r[0]} name" data-k="role_${i}" placeholder="Name"></td></tr>`).join("")}
+      </tbody></table>
+      <p class="help" style="margin-top:8px">In a team of 3, the lead investigator also leads the pitch.</p>
+    </div>
+    <div class="sec b-hint"><h4>Our mission statement</h4>
+      <div class="grid3">${tx("m_from","Kenya’s figure now",c.k)}${tx("m_to","Our 2030 target","e.g. 70")}${tx("m_sdg","SDG we will help","e.g. SDG 3 Good health")}</div>
+      <p style="margin:14px 0 0" id="mission_line"></p>
+    </div>
+    <div class="sec"><h4>Timeline</h4><table class="t"><tbody>
+      ${[["Lesson 1","Steps 1–2: understand your indicator; link to the SDGs"],["Lesson 2","Step 3: research and judge strategies"],["Lesson 3","Steps 4–5: design your plan; predict and act"],["Lesson 4","Finish your proposal; build and rehearse your pitch"],["Lesson 5","KENYA 2030 SUMMIT: present!"]].map(r=>`<tr><td style="width:130px"><b>${r[0]}</b></td><td>${r[1]}</td></tr>`).join("")}
+    </tbody></table></div>${nextPrev()}`,
+  case: () => `
+    <h3>Your case file: ${esc(c.title)}</h3><p class="intro">Read this together before you start Step 1.</p>
+    <table class="t" style="margin-bottom:16px"><thead><tr><th>Indicator</th><th style="width:22%">Kenya</th><th style="width:22%">Hong Kong</th></tr></thead>
+      <tbody><tr><td>${esc(c.ind)}</td><td class="big" style="background:#fff2cc">${esc(c.k)}</td><td class="big" style="background:#e2efda">${esc(c.hk)}</td></tr></tbody></table>
+    <div class="box b-grey"><b>Snapshot: ${esc(c.focus)}</b><ul>${c.snap.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>
+    <div class="box b-blue"><b>Your research tasks:</b> find out WHY, then find your own strategies.<ol>${c.tasks.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>
+      <p style="margin:10px 0 0"><b>Search ideas</b> (tap to search): ${c.search.map(s=>`<a href="https://www.google.com/search?q=${encodeURIComponent(s)}" target="_blank" rel="noopener">${esc(s)}</a>`).join(" · ")}</p></div>
+    <div class="box b-task"><b>Guiding questions:</b> use these to judge every strategy you find.<ul>${DATA.gq.map(q=>`<li>${esc(q)}</li>`).join("")}</ul></div>
+    <div class="box b-green"><b>Good places to start:</b> BBC News, UN agencies (UNICEF, WFP, WHO, UNEP), Kenyan government websites, Our World in Data.</div>
+    <div class="box b-hint"><b>SDGs for this indicator:</b> ${esc(c.sdg)}</div>${nextPrev()}`,
+  indicator: () => `
+    <h3>Steps 1–2: Why is Kenya behind?</h3><p class="intro">Explain why your indicator is so different in Kenya and Hong Kong, then link it to the SDGs.</p>
+    <div class="sec"><h4>Step 1: Understand your indicator</h4>
+      ${ta("s1_compare","Compare Kenya and Hong Kong","Kenya’s "+c.ind.split(" (")[0].toLowerCase()+" is "+c.k+", but Hong Kong’s is "+c.hk+". This means …","Use the numbers. How big is the gap?")}
+      <div class="grid2">
+        <div>${ta("s1_phys","Physical causes in "+c.focus.replace(/^The /,"the "),"One physical cause is … This leads to … So …","Nature: drought, floods, disease, climate …",5)}</div>
+        <div>${ta("s1_human","Human causes in "+c.focus.replace(/^The /,"the "),"One human cause is … This leads to … So …","People’s actions: roads, money, corruption, jobs …",5)}</div>
+      </div>
+      <p class="help">Causes from our unit: ${CAUSES}</p>
+      ${ta("s1_facts","Our 2 best facts or figures (and where we found them)","1. …\n2. …")}
+    </div>
+    <div class="sec"><h4>Step 2: Link to the SDGs</h4>
+      ${ta("s2_sdgs","Which SDGs is your indicator linked to? Explain WHY it holds back each goal.","SDG … : this indicator holds it back because …\nSDG … : …","Name at least 2. Start with: "+c.sdg,5)}
+    </div>${who("indicator")}${nextPrev()}`,
+  research: () => `
+    <h3>Step 3: Research and judge strategies</h3><p class="intro">Find (or come up with) at least 3 strategies. Judge each one before you design your plan.</p>
+    <div class="box b-hint"><b>How to fill it in</b><ol><li>Find a strategy (use your research tasks) or come up with your own.</li><li>Write what it is and where it has been used (or say it is your own idea).</li><li>Give one + and one − for social, economic and environmental impact.</li><li>Say who wins and who loses, then rate it out of 5.</li></ol>
+      <p style="margin:8px 0 0;font-size:15px"><b>Social</b> = people: health, education, safety, fairness · <b>Economic</b> = money and jobs · <b>Environmental</b> = land, water, air, wildlife</p></div>
+    <details><summary>See an example (a different indicator)</summary>
+      <table class="t" style="margin-top:10px"><tbody>
+      <tr><td><b>What is it? Where?</b></td><td colspan="2">Solar home kits in rural Kenya (since the 2010s). Families pay a small amount each day by mobile phone. Indicator: % of homes with electricity.</td></tr>
+      <tr><td><b>Social</b></td><td>+ Children can study after dark.</td><td>− The poorest families cannot keep up the payments.</td></tr>
+      <tr><td><b>Economic</b></td><td>+ Families save money on kerosene for lamps.</td><td>− The lights are switched off if a payment is missed.</td></tr>
+      <tr><td><b>Environmental</b></td><td>+ Less smoke and CO₂ from kerosene.</td><td>− Old batteries become waste.</td></tr>
+      <tr><td><b>Who wins / loses?</b></td><td>Wins: rural families, solar companies</td><td>Loses: kerosene sellers; families who cannot pay</td></tr>
+      <tr><td><b>Our rating</b></td><td colspan="2">4/5: it helps SDG 7 quickly, but it does not reach the very poorest.</td></tr></tbody></table>
+    </details>
+    ${[1,2,3].map(n=>`
+    <div class="strat"><h4><span class="num">Strategy ${n}</span></h4>
+      ${tx(`s3_${n}_name`,"Name of the strategy","e.g. …")}
+      ${ta(`s3_${n}_what`,"What is it? Where has it been used?","It is … It was used in … (or: This is our own idea.)","",2)}
+      ${["Social","Economic","Environmental"].map(x=>{const k=x.slice(0,3).toLowerCase();const ph={Soc:["It helps … because …","Some people might … because …"],Eco:["It could save / earn money by …","It would cost … Who pays?"],Env:["It protects … by …","It could damage / use up …"]}[x.slice(0,3)];
+        return `<label class="f">${x}</label><div class="pm"><div class="plus">${`<textarea aria-label="${x} positive, strategy ${n}" data-k="s3_${n}_${k}_p" rows="2" placeholder="+ ${ph[0]}"></textarea>`}</div><div class="minus"><textarea aria-label="${x} negative, strategy ${n}" data-k="s3_${n}_${k}_n" rows="2" placeholder="− ${ph[1]}"></textarea></div></div>`}).join("")}
+      <div class="grid2">${ta(`s3_${n}_win`,"Who wins?","e.g. families, farmers, the government …","",2)}${ta(`s3_${n}_lose`,"Who loses?","e.g. …","",2)}</div>
+      <label class="f">Our rating</label>
+      <div class="stars" data-rate="s3_${n}_rate" role="group" aria-label="Rating for strategy ${n}">${[1,2,3,4,5].map(v=>`<button type="button" data-v="${v}" aria-pressed="false" aria-label="${v} out of 5">${v}</button>`).join("")}</div>
+      ${ta(`s3_${n}_why`,"Why this rating?","__/5 because … It helps our indicator by …","",2)}
+    </div>`).join("")}
+    <div class="sec b-task"><h4>Challenge ★</h4>${ta("s3_combine","Could you COMBINE the best parts of two strategies? What would that look like?","We could combine … with … because …")}</div>
+    ${who("research")}${nextPrev()}`,
+  plan: () => `
+    <h3>Steps 4–5: Our plan</h3><p class="intro">Use your best strategy (or combine them, or create your own).</p>
+    <div class="sec"><h4>Step 4: Design your plan</h4>
+      ${ta("s4_choice","Our plan, and why it is the best","Our plan is … We chose it because … (compare it with your other strategies)","",4)}
+      <div class="grid2">${ta("s4_what","What exactly will happen?","…","",3)}${ta("s4_where","Where in Kenya?","In "+c.focus.replace(/^The /,"the ")+" …","",3)}${ta("s4_who","Who will do it?","e.g. the Kenyan government, a UN agency, a charity, local people …","",3)}${ta("s4_pay","Who will pay?","e.g. … because …","",3)}</div>
+      ${ta("s4_sdg","Which SDG(s) will it help, and how?","It will help SDG … by …")}
+    </div>
+    <div class="sec"><h4>Step 5: Predict and act</h4>
+      <div class="grid2">${ta("s5_5","Our indicator in 5 years","By 2031, Kenya’s "+c.ind.split(" (")[0].toLowerCase()+" will be about … because …","",3)}${ta("s5_10","Our indicator in 10 years","By 2036, … because …","",3)}</div>
+      <div class="grid2">${ta("s5_risk","One risk","A risk is … because …","What could go wrong?",3)}${ta("s5_reduce","How we will reduce it","We will reduce this by …","",3)}</div>
+      ${ta("s5_act","One action WE can take from Hong Kong as global citizens","From Hong Kong, we can …","e.g. raise money, raise awareness, change what we buy …")}
+    </div>
+    <div class="sec"><h4>Your proposal: choose ONE format</h4>
+      <div class="radio" role="radiogroup" aria-label="Proposal format">${FORMATS.map((f,i)=>`<label><input type="radio" name="format" value="${esc(f[0])}" data-radio="format"><span><b>${f[0]}</b><br><span class="help">${f[1]}</span></span></label>`).join("")}</div>
+      <p class="box b-task" style="margin-top:12px"><b>Whatever you choose, it MUST include Steps 1–5:</b> your indicator and its causes, the SDGs, your judgement of the strategies, your plan, and your predictions and actions.</p>
+    </div>${who("plan")}${nextPrev()}`,
+  pitch: () => `
+    <h3>Step 6: Plan your Summit pitch</h3><p class="intro">6 slides, 3 minutes, then 2 minutes of questions. Every member must speak.</p>
+    <div class="grid2">
+      <div class="box b-task"><b>The rules</b><ul>${RULES.map(r=>`<li>${r}</li>`).join("")}</ul></div>
+      <div class="box b-pink"><b>Not allowed</b><ul><li>Reading from the board</li><li>Scripts or notes in your hand</li><li>Slides full of sentences</li></ul></div>
+    </div>
+    ${SLIDES.map((s,i)=>`
+    <div class="slide"><div class="sl"><b>${i+1}</b>${s[0]}<br><span class="help">${s[1]}</span></div>
+      <div>
+        <label class="f" for="p_${i}_kw">Key words on the slide (max 20)<span class="help">Include: ${s[2]}</span></label>
+        <textarea id="p_${i}_kw" data-k="p_${i}_kw" data-wc="20" rows="2" placeholder="Key words only"></textarea><div class="wc" data-wcfor="p_${i}_kw"></div>
+        <div class="grid2">${tx(`p_${i}_pic`,"Picture",s[3])}${tx(`p_${i}_who`,"Who speaks?","Name")}</div>
+        ${ta(`p_${i}_say`,"What we will say (practise this, then put it away)",s[4],"",2)}
+      </div></div>`).join("")}
+    <div class="sec"><h4>Get ready for the panel’s questions</h4>
+      ${["Who will pay for your plan?","What if your plan does not work?","Why is your plan better than the other strategies?"].map((q,i)=>ta(`q_${i}`,q,"Our answer, with evidence: …","",2)).join("")}</div>
+    <div class="sec"><h4>Rehearsal checklist</h4>${REHEARSE.map((r,i)=>`<label class="chk"><input type="checkbox" data-k="reh_${i}"><span>${r}</span></label>`).join("")}</div>
+    ${who("pitch")}${nextPrev()}`,
+  checklist: () => `
+    <h3>Mission checklist</h3><p class="intro">Tick each box when it is done. Your teacher signs off each step before you move on.</p>
+    ${STEPS.map(s=>`
+    <div class="step"><div class="sh"><span>Step ${s[0]}: ${s[1]}</span><span>${s[2]}</span></div><div class="sb">
+      ${s[3].map((it,i)=>`<label class="chk"><input type="checkbox" data-k="chk_${s[0]}_${i}"><span>${it}</span></label>`).join("")}
+      <div class="sign" data-signwrap="${s[0]}"></div>
+    </div></div>`).join("")}${nextPrev()}`,
+  marks: () => `
+    <h3>How you will be marked</h3><p class="intro">4 criteria × 8 marks = 32 marks. Check your work against the top band.</p>
+    ${MS.map(m=>`<div class="sec"><h4>${m[0]} <span class="help" style="display:inline">(${m[1]})</span></h4><table class="t ms"><tbody>
+      ${m[2].map((b,i)=>`<tr style="background:${BANDFILL[i]}"><td>${["7–8","5–6","3–4","1–2"][i]}</td><td>${b}</td></tr>`).join("")}</tbody></table></div>`).join("")}${nextPrev()}`,
+  words: () => `
+    <h3>Key words</h3><p class="intro">Use these words in your log and your pitch.</p>
+    <div class="gl">${GLOSSARY.map(g=>`<div><b>${g[0]}</b> ${g[1]}<br><span class="help">${g[2]}</span></div>`).join("")}</div>${nextPrev()}`
+  };
+  P.innerHTML = V[tab]();
+  wire(P);
+}
+
+/* =================== WIRING =================== */
+function fill(el){
+  const k = el.dataset.k; const v = doc[k];
+  if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? "";
+  if (el.dataset.wc) wordCount(el);
+}
+function wordCount(el){
+  const n = (el.value.trim().match(/\S+/g)||[]).length, max = +el.dataset.wc;
+  const out = document.querySelector(`[data-wcfor="${el.id}"]`);
+  if (out){ out.textContent = `${n} / ${max} words`; out.classList.toggle("over", n>max); }
+}
+function wire(root){
+  root.querySelectorAll("[data-k]").forEach(el=>{
+    fill(el);
+    if (el.type === "checkbox") el.addEventListener("change", ()=>{ save(el.dataset.k, el.checked, true); refreshDynamic(); });
+    else el.addEventListener("input", ()=>{ save(el.dataset.k, el.value); if (el.dataset.wc) wordCount(el); refreshDynamic(); });
+  });
+  root.querySelectorAll("[data-rate]").forEach(g=>{
+    g.querySelectorAll("button").forEach(b=> b.onclick = ()=>{ save(g.dataset.rate, +b.dataset.v, true); refreshDynamic(); });
+  });
+  root.querySelectorAll("[data-radio]").forEach(r=> r.onchange = ()=>{ save(r.dataset.radio, r.value, true); });
+  refreshDynamic(); updateDots();
+}
+function refreshDynamic(){
+  document.querySelectorAll("[data-rate]").forEach(g=>{ const v = doc[g.dataset.rate]; g.querySelectorAll("button").forEach(b=> b.setAttribute("aria-pressed", String(+b.dataset.v===v))); });
+  document.querySelectorAll("[data-radio]").forEach(r=>{ r.checked = doc[r.dataset.radio] === r.value; });
+  const ml = $("#mission_line");
+  if (ml){ const c = currentCase(); ml.innerHTML = `“Our mission is to improve Kenya’s <b>${esc(c.ind.split(" (")[0].toLowerCase())}</b> from <b>${esc(doc.m_from||"___")}</b> to <b>${esc(doc.m_to||"___")}</b> by 2030, to help achieve <b>${esc(doc.m_sdg||"SDG ___")}</b>.”`; }
+  const tl = $("#teamline"); if (tl) tl.textContent = doc.team_name ? "Team: " + doc.team_name : "";
+  document.querySelectorAll("[data-signwrap]").forEach(w=>{
+    const s = w.dataset.signwrap, v = doc["sign_"+s];
+    if (v){ w.innerHTML = `<span class="signed">✓ Signed off by teacher (${esc(v)})</span> <button class="btn ghost" type="button" data-unsign="${s}">Undo</button>`; }
+    else if (!w.querySelector("input")){ w.innerHTML = `<label for="code_${s}">Teacher sign-off:</label><input type="password" id="code_${s}" placeholder="Teacher code" autocomplete="off"><button class="btn" type="button" data-sign="${s}">Sign off</button>`; }
+  });
+  document.querySelectorAll("[data-sign]").forEach(b=> b.onclick = ()=>{
+    const s=b.dataset.sign, inp=$("#code_"+s);
+    if (inp.value.trim() === TEACHER_CODE){ save("sign_"+s, new Date().toLocaleDateString("en-GB"), true); toast("Step "+s+" signed off"); refreshDynamic(); }
+    else { toast("That code is not right"); inp.value=""; }
+  });
+  document.querySelectorAll("[data-unsign]").forEach(b=> b.onclick = ()=>{
+    const s=b.dataset.unsign; const w=document.querySelector(`[data-signwrap="${s}"]`);
+    w.innerHTML = `<label for="ucode_${s}">Teacher code to undo:</label><input type="password" id="ucode_${s}" autocomplete="off"><button class="btn" type="button" id="ub_${s}">Undo sign-off</button>`;
+    $("#ub_"+s).onclick = ()=>{ if ($("#ucode_"+s).value.trim()===TEACHER_CODE){ save("sign_"+s, "", true); w.innerHTML=""; refreshDynamic(); } else toast("That code is not right"); };
+  });
+}
+function currentCase(){ const n = location.hash.split("/")[2]; return DATA.cases.find(x=>x.num===n); }
+const has = (...keys) => keys.some(k => { const v = doc[k]; return v !== undefined && v !== "" && v !== false; });
+function updateDots(){
+  const tests = {
+    mission: () => has("team_name") && has("m_to"),
+    case: () => true,
+    indicator: () => has("s1_phys") && has("s1_human") && has("s2_sdgs"),
+    research: () => [1,2,3].every(n=>has(`s3_${n}_name`)),
+    plan: () => has("s4_choice") && has("s5_10"),
+    pitch: () => [0,1,2,3,4,5].every(i=>has(`p_${i}_kw`)),
+    checklist: () => STEPS.every(s=>has("sign_"+s[0])),
+    marks: () => true, words: () => true };
+  document.querySelectorAll("[data-dot]").forEach(d=>{
+    const id=d.dataset.dot;
+    if (id==="case"||id==="marks"||id==="words"){ d.style.display="none"; return; }
+    d.classList.toggle("done", !!tests[id]());
+  });
+}
+route();
