@@ -107,11 +107,38 @@ function home(){
   crumbs([["Home"]]); setStatus(store.online ? "Online" : "This device only");
   document.title = "Kenya 2030 Team Log";
   app.innerHTML = `
-  <section class="hero">
-    <h2>Welcome, UN advisers</h2>
-    <p>Your team has four lessons to improve one of Kenya’s development indicators, then pitch your plan at the Kenya 2030 Summit.</p>
+  <section class="brief" aria-labelledby="briefTitle">
+    <div class="brief-top">
+      <span class="live"><i></i> Incoming message</span>
+      <span class="from">From: UN Kenya 2030 Taskforce</span>
+    </div>
+    <div class="brief-body">
+      <img src="img/1795746088187_image.png" alt="United Nations emblem" class="brief-logo">
+      <div>
+        <h2 id="briefTitle">Kenya has just <span class="count">4 years</span> left to reach the Sustainable Development Goals.</h2>
+        <p>The UN has a fund to support the best plans to close Kenya’s development gap. We need advisory teams to investigate Kenya’s biggest problems and propose solutions.</p>
+        <p class="warn">Only the strongest plans will be funded.</p>
+        <p class="go">Your mission begins today.</p>
+      </div>
+    </div>
   </section>
-  <p class="label">Step 1: choose your form</p>
+
+  <section class="mission">
+    <h2>Your mission: Kenya 2030, Close the Gap</h2>
+    <div class="rolegoal">
+      <p><b>Your role:</b> a UN advisory team for Kenya.</p>
+      <p><b>Your goal:</b> design a realistic plan to tackle <span class="one">ONE problem</span> in Kenya and help it reach the SDGs by 2030.</p>
+    </div>
+    <ol class="msteps">
+      <li class="m1"><b>Investigate</b><span>your problem: causes, effects and the SDGs it blocks</span></li>
+      <li class="m2"><b>Judge</b><span>3 real strategies Kenya has tried</span></li>
+      <li class="m3"><b>Create</b><span>your OWN solution: keep, combine or improve</span></li>
+      <li class="m4"><b>Pitch</b><span>at the Kenya 2030 Summit</span></li>
+    </ol>
+    <div class="summit"><b>At the Summit:</b> the other teams act as the UN panel. They question you and share out the funding tokens. <strong>Will your plan get funded?</strong></div>
+  </section>
+
+  <p class="label">Ready? Choose your form</p>
   <div class="forms">${FORMS.map(f=>`<button class="formbtn" onclick="location.hash='#/${f}'">${f}</button>`).join("")}</div>`;
 }
 
