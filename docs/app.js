@@ -116,7 +116,7 @@ function home(){
 }
 
 /* =================== FORM PAGE =================== */
-async function formPage(form){
+function formPage(form){
   crumbs([["Home","#/"],[form]]); document.title = `${form} · Kenya 2030`;
   app.innerHTML = `<p class="label">Step 2: open your team’s case file</p><div class="cases" id="cases"></div>`;
   const wrap = $("#cases");
@@ -126,19 +126,9 @@ async function formPage(form){
       <div class="body">
         <div class="vs"><div class="k"><small>Kenya</small><strong>${esc(c.k)}</strong></div><div class="h"><small>Hong Kong</small><strong>${esc(c.hk)}</strong></div></div>
         <div class="meta">Focus: ${esc(c.focus)}</div>
-        <div class="meta" id="tn${c.num}">&nbsp;</div>
-        <div class="bar" aria-hidden="true"><i id="pb${c.num}"></i></div>
-      </div>
+              </div>
     </button>`).join("");
-  for (const c of DATA.cases){
-    try{
-      const d = await store.get(`${form}_${c.num}`);
-      const total = STEPS.reduce((a,s)=>a+s[3].length,0);
-      const done = STEPS.reduce((a,s)=>a+s[3].filter((_,i)=>d[`chk_${s[0]}_${i}`]).length,0);
-      $("#pb"+c.num).style.width = Math.round(done/total*100)+"%";
-      if (d.team_name) $("#tn"+c.num).textContent = "Team: " + d.team_name;
-    }catch(e){}
-  }
+  // Saved work is only loaded once a team opens its own case file.
 }
 
 /* =================== WORKBOOK =================== */
@@ -373,3 +363,10 @@ function updateDots(){
   });
 }
 route();
+
+/* =================== SDG PANEL =================== */
+const sdgBtn = $("#sdgTab"), sdgPanel = $("#sdgPanel");
+function sdgOpen(on){ sdgPanel.classList.toggle("on", on); sdgBtn.setAttribute("aria-expanded", on); sdgPanel.setAttribute("aria-hidden", !on); }
+sdgBtn.addEventListener("click", () => sdgOpen(!sdgPanel.classList.contains("on")));
+$("#sdgClose").addEventListener("click", () => sdgOpen(false));
+document.addEventListener("keydown", e => { if (e.key === "Escape") sdgOpen(false); });
