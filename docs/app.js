@@ -178,6 +178,10 @@ async function workbook(form, c, tab){
       <p>Kenya <b>${esc(c.k)}</b> vs Hong Kong <b>${esc(c.hk)}</b> · ${esc(c.focus)}</p>
       <p id="teamline" style="margin-left:auto"></p>
     </div>
+    <div class="exportbar"><span>Keep a safe copy of your team’s work:</span>
+      <button class="btn ghost" type="button" id="expWord">⬇ Download (Word)</button>
+      <button class="btn ghost" type="button" id="expPdf">🖨 Print / Save as PDF</button>
+    </div>
     <div class="tabs" role="tablist" aria-label="Log sections">
       ${TABS.map(([id,name])=>`<button class="tab" role="tab" id="tab-${id}" aria-controls="panel" aria-selected="${id===active}" tabindex="${id===active?0:-1}" data-tab="${id}">${name}<span class="dot" data-dot="${id}"></span></button>`).join("")}
     </div>
@@ -191,6 +195,8 @@ async function workbook(form, c, tab){
     };
   });
   renderPanel(active, c, form);
+  $("#expWord").onclick = () => exportWork(form, c, "word");
+  $("#expPdf").onclick = () => exportWork(form, c, "pdf");
   document.getElementById("tab-"+active).scrollIntoView({block:"nearest",inline:"center"});
   unwatch = store.watch(docId, d => {
     doc = d;
@@ -199,7 +205,7 @@ async function workbook(form, c, tab){
   });
 }
 
-function renderPanel(tab, c, form){
+function renderPanel(tab, c, form, htmlOnly){
   const P = $("#panel");
   const nextPrev = () => {
     const i = TABS.findIndex(t=>t[0]===tab);
@@ -322,6 +328,7 @@ function renderPanel(tab, c, form){
     <h3>Key words</h3><p class="intro">Use these words in your log and your pitch.</p>
     <div class="gl">${GLOSSARY.map(g=>`<div><b>${g[0]}</b> ${g[1]}<br><span class="help">${g[2]}</span></div>`).join("")}</div>${nextPrev()}`
   };
+  if (htmlOnly) return V[tab]();
   P.innerHTML = V[tab]();
   wire(P);
 }
@@ -390,6 +397,56 @@ function updateDots(){
   });
 }
 route();
+
+/* =================== EXPORT =================== */
+// Builds a copy of everything the team has written (from this page, so it works even if saving online failed).
+function exportWork(form, c, kind){
+  const tmp = document.createElement("div");
+  const val = k => { const v = doc[k]; return (v === undefined || v === null || v === "") ? "" : String(v); };
+  const nl = t => esc(t).replace(/\n/g, "<br>");
+  const labelFor = (el, root) => {
+    let l = el.id ? root.querySelector(`label[for="${el.id}"]`) : null;
+    if (!l) l = el.closest("label");
+    if (l){ const cl = l.cloneNode(true); cl.querySelectorAll(".help").forEach(h=>h.remove()); const t = cl.textContent.trim(); if (t) return t; }
+    return el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.dataset.k;
+  };
+  let out = "";
+  for (const [id, name] of TABS){
+    if (["case","marks","words"].includes(id)) continue;
+    tmp.innerHTML = renderPanel(id, c, form, true);
+    out += `<h2>${esc(name)}</h2>`;
+    tmp.querySelectorAll("h4, .sl, [data-k], [data-rate], .step .sh").forEach(el => {
+      if (el.matches("h4")) { out += `<h3>${esc(el.textContent.trim())}</h3>`; return; }
+      if (el.matches(".sl")) { out += `<h3>Slide ${esc(el.querySelector("b").textContent)}: ${esc(el.childNodes[1].textContent.trim())}</h3>`; return; }
+      if (el.matches(".step .sh")) { const n = el.textContent.match(/Step (\d)/)[1]; out += `<h3>${esc(el.firstElementChild.textContent)}</h3>` + (val("sign_"+n) ? `<p><i>✓ Signed off by teacher (${esc(val("sign_"+n))})</i></p>` : ""); return; }
+      if (el.dataset.rate) { const r = val(el.dataset.rate); out += `<p><b>Our rating:</b> ${r ? r + "/5" : "—"}</p>`; return; }
+      const k = el.dataset.k;
+      if (el.type === "checkbox") { out += `<p>${doc[k] ? "☑" : "☐"} ${esc(labelFor(el, tmp))}</p>`; return; }
+      const v = val(k);
+      out += `<p><b>${esc(labelFor(el, tmp))}</b><br>${v ? nl(v) : '<span style="color:#999">—</span>'}</p>`;
+    });
+    if (id === "plan") out += `<p><b>Proposal format:</b> ${esc(val("format") || "—")}</p>`;
+  }
+  out = out.replace(/<h3>[^<]*<\/h3>(?=<h[23]>|$)/g, "");
+  const title = `Kenya 2030 · ${form} · Case file ${c.num}: ${c.title}`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
+<style>body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.4;max-width:800px;margin:24px auto;padding:0 16px;color:#111}
+h1{font-size:18pt;color:#1f3864;margin:0 0 4px}h2{font-size:14pt;color:#fff;background:#1f3864;padding:6px 10px;margin:24px 0 8px}
+h3{font-size:12pt;color:#1f3864;margin:16px 0 6px;border-bottom:1px solid #ccc}p{margin:6px 0}.meta{color:#555}</style></head>
+<body><h1>${esc(title)}</h1><p class="meta">Team: ${esc(val("team_name") || "—")} · Exported ${new Date().toLocaleString("en-GB")}</p>${out}</body></html>`;
+  if (kind === "word") {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff", html], {type: "application/msword"}));
+    a.download = `Kenya2030_${form}_case${c.num}.doc`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast("Downloaded a copy");
+  } else {
+    const w = window.open("", "_blank");
+    if (!w) { toast("Allow pop-ups to print"); return; }
+    w.document.write(html + "<script>setTimeout(()=>print(),400)<\/script>"); w.document.close();
+  }
+}
 
 /* =================== SDG PANEL =================== */
 const sdgBtn = $("#sdgTab"), sdgPanel = $("#sdgPanel");
