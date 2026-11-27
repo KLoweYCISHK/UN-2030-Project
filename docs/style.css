@@ -162,3 +162,7 @@ details summary{cursor:pointer;font-weight:600;color:var(--navy)}
 @keyframes pulse{70%{box-shadow:0 0 0 10px rgba(255,59,48,0)}100%{box-shadow:0 0 0 0 rgba(255,59,48,0)}}
 @media (max-width:600px){.brief-body{flex-direction:column;text-align:center}.brief h2{font-size:22px}}
 @media (prefers-reduced-motion:reduce){.brief,.mission,.live i{animation:none}}
+
+/* export bar */
+.exportbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:15px;color:var(--muted)}
+.exportbar span{margin-right:auto}
