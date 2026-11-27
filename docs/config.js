@@ -5,7 +5,7 @@
 // 1. Firebase: paste the web app config from
 //    Firebase console → Project settings → General → Your apps → SDK setup and configuration → Config.
 //    Leave as null to save on each device only (good for testing).
-export const FIREBASE_CONFIG = null;
+export const FIREBASE_CONFIG = { apiKey: "AIzaSyB5Vp_4Vf_ORr5vtDW9ml0VSzhoMt5dqc0", authDomain: "ycyw-humanities-portal.firebaseapp.com", projectId: "ycyw-humanities-portal", storageBucket: "ycyw-humanities-portal.firebasestorage.app", messagingSenderId: "141054228326", appId: "1:141054228326:web:13248804cf5e407a163aa7" };
 /* Example:
 export const FIREBASE_CONFIG = {
   apiKey: "AIza...",
