@@ -19,7 +19,7 @@ const STEPS = [
   ["5","Predict and act","Lesson 3",["Predict your indicator in 5 years and in 10 years","Give one risk, and how you will reduce it","Suggest one action WE can take from Hong Kong as global citizens"]],
   ["6","Present it","Lessons 4–5",["Make your proposal (choose a format)","Give a 3-minute pitch at the Kenya 2030 Summit; everyone speaks"]]];
 const FORMATS = [["Written proposal","A 1–2 page report to the UN, with headings, a map and a table of evidence."],["Infographic poster","An A3 poster with icons, a map, a graph and short captions."],["News report video","A 2-minute news report from Kenya, with “interviews” of the people affected."],["Model or annotated map","A 3D model or large map of the place, labelled to show your plan."],["Campaign leaflet or web page","A leaflet or one-page website persuading people to fund your plan."],["Our own idea","Ask your teacher first."]];
-const RULES = ["3 minutes, then 2 minutes of questions from the panel","Every member speaks","Write a script and practise it, but at the Summit your script cannot be in your hand","Maximum 6 slides (including a title slide)","Maximum 20 words per slide: key words only","Every slide has an image, map or graph","Speak to the audience, not to the board"];
+const RULES = ["3 minutes, then 2 minutes of questions from the panel","Every member speaks","Write a script and practise it, but at the Summit your script cannot be in your hand","Maximum 6 slides (including a title slide)","Maximum 20 words on each slide: key words only, no sentences","Every slide has an image, map or graph","Speak to the audience, not to the board"];
 const SLIDES = [
   ["Title","15 s","Team name, indicator, place","Map of Kenya","We are … and we want to improve Kenya’s …"],
   ["Our indicator and why","35 s","Kenya vs HK figures, physical + human causes","Graph or photo","In Kenya it is … but in Hong Kong it is … This is because …"],
@@ -29,10 +29,10 @@ const SLIDES = [
   ["The future and our action","20 s","Indicator in 5 and 10 years, 1 risk, HK action","Timeline","In 10 years, our indicator will be … From Hong Kong, we can …"]];
 const REHEARSE = ["We have written a script and each person knows their part","We have checked every slide: max 20 words and a picture","We have timed it: under 3 minutes","We have practised once WITH the script","We have practised twice WITHOUT the script, looking at the audience","We have answered the three panel questions out loud"];
 const MS = [
-  ["A. The indicator, its causes and the SDGs","Steps 1–2",["Clearly explains why the indicator is worse in Kenya than in Hong Kong, using physical AND human causes with facts. At least 2 SDGs linked with clear reasons.","Physical and human causes explained with some facts; SDGs linked with some reasons. One part is less developed.","Causes named but not fully explained, or only physical OR human; SDGs named with little explanation.","A few causes listed with no explanation; SDGs missing or wrong."]],
-  ["B. Judging strategies","Step 3",["At least 3 strategies judged, good AND bad (social, economic, environmental), with evidence. Compares who wins and who loses.","3 strategies judged, but one impact or viewpoint is less developed, or the evidence is general.","Fewer than 3 strategies, or described more than judged; mostly positives.","One strategy described, with no judgement."]],
-  ["C. The proposal","Steps 4–5",["A realistic, detailed plan (what, where, who, who pays) linked to the SDGs. Predicts the indicator in 5 and 10 years, a risk with a solution, and a global citizen action. Creative and well organised.","A clear plan linked to the SDGs with some predictions; the risk or global citizen action is less developed.","The plan is general and predictions are vague; some parts are missing.","The plan is unclear or unrealistic; most parts are missing."]],
-  ["D. The presentation","Step 6",["Confident and clear, with no script. Slides follow the rules. Everyone speaks, about 3 minutes, and questions are answered well with evidence.","Clear, with little reading; slides mostly follow the rules; most members speak.","Partly clear; some reading from the slides; too many words; not everyone speaks.","Hard to follow; mostly read aloud; slides break the rules."]]];
+  ["A. The indicator, its causes and the SDGs","Steps 1–2",["Compare your indicator in Kenya with 3 other countries, using accurate figures (cite your sources). Clearly explain why Kenya is behind, using physical AND human causes linked in chains, with specific evidence. Link at least 2 SDGs with clear reasons.","Compare Kenya with 2 other countries, using figures (cite your sources). Physical and human causes explained with some evidence; SDGs linked with some reasons. One part is less developed.","Compare Kenya with 1 other country. Causes named but not fully explained, or only physical OR human; SDGs named with little explanation.","Little or no comparison. A few causes listed with no explanation; SDGs missing or wrong."]],
+  ["B. Judging strategies","Step 3",["At least 3 strategies (researched or your own ideas) judged with positives AND negatives for social, economic and environmental impacts, using evidence. Compare different people’s views: who wins and who loses.","3 strategies judged, but one impact or viewpoint is less developed, or the evidence is general.","Fewer than 3 strategies, or described more than judged; mostly positives; few viewpoints.","One strategy described, with no judgement."]],
+  ["C. The proposal","Steps 4–5",["A realistic, detailed plan (what, where, who, who pays) clearly linked to the SDGs. Predicts the indicator in 5 and 10 years with reasons, gives a risk with a solution, and a meaningful global citizen action. Creative and well organised.","A clear plan linked to the SDGs with some predictions; the risk or global citizen action is less developed. The format is clear.","The plan is general and predictions are vague; some required parts are missing.","The plan is unclear or unrealistic; most required parts are missing."]],
+  ["D. The presentation","Step 6",["Confident and clear, speaking to the audience with no script. Slides follow the rules (key words and images only). Everyone speaks, close to 3 minutes, and questions are answered well with evidence.","Clear, with little reading from slides or notes; slides mostly follow the rules; most members speak; questions are answered.","Partly clear; some reading from the slides; too many words on slides; not everyone speaks.","Hard to follow; mostly read aloud; slides break the rules."]]];
 const BANDFILL = ["#e2efda","#deeaf6","#fff2cc","#fce4d6"];
 const GLOSSARY = [["indicator","指标","a measure that shows how developed a place is"],["development gap","发展差距","the difference in wealth and quality of life between places"],["physical cause","自然原因","a cause from nature, e.g. drought, floods, disease"],["human cause","人为原因","a cause from people’s actions, e.g. corruption, poor roads"],["strategy","策略","a plan to solve a problem"],["stakeholder","利益相关者","a person or group affected by a plan"],["sustainable","可持续的","can carry on for a long time without using everything up or causing lasting harm"],["SDG","可持续发展目标","one of the UN’s 17 Sustainable Development Goals for 2030"],["social","社会的","about people: health, education, safety, fairness"],["economic","经济的","about money and jobs"],["environmental","环境的","about land, water, air and wildlife"],["global citizen","全球公民","someone who cares about and acts on world problems"]];
 const CAUSES = "drought · floods · malaria · locusts · poor infrastructure · corruption · primary industries · colonialism · terrorism";
@@ -69,7 +69,8 @@ const store = await (async () => {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const app = $("#app"), statusEl = $("#status");
-let doc = {}, docId = null, unwatch = () => {}, timers = {};
+let doc = {}, docId = null, unwatch = () => {}, timers = {}, groupCtx = null;
+const groupTabs = $("#groupTabs"), groupPanel = $("#groupPanel"), sdgBtn = $("#sdgTab"), sdgPanel = $("#sdgPanel");
 function setStatus(t){ statusEl.textContent = t; }
 function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("on"); setTimeout(()=>el.classList.remove("on"), 1800); }
 const baseStatus = () => store.online ? "Saved online" : "Saved on this device";
@@ -91,6 +92,7 @@ const who = tab => `<div class="who"><label for="who_${tab}">Who worked on this 
 window.addEventListener("hashchange", route);
 function route(){
   unwatch(); unwatch = () => {};
+  groupTabs.hidden = true; groupCtx = null; sideOpen(null);
   const parts = location.hash.replace(/^#\/?/,"").split("/").filter(Boolean);
   const [form, cnum, tab] = parts;
   if (!form || !FORMS.includes(form)) return home();
@@ -161,7 +163,8 @@ function formPage(form){
 /* =================== WORKBOOK =================== */
 const TABS = [
   ["mission","Our team"],["case","Case file"],["indicator","Steps 1–2: Why?"],["research","Step 3: Strategies"],
-  ["plan","Steps 4–5: Our plan"],["pitch","Step 6: Pitch"],["checklist","Checklist"],["marks","Mark scheme"],["words","Key words"]];
+  ["plan","Steps 4–5: Our plan"],["pitch","Step 6: Pitch"],["words","Key words"]];
+const SIDE = [["checklist","Checklist"],["marks","Mark scheme"]];
 
 async function workbook(form, c, tab){
   docId = `${form}_${c.num}`;
@@ -171,7 +174,9 @@ async function workbook(form, c, tab){
   setStatus("Loading…");
   doc = await store.get(docId).catch(()=>({}));
   setStatus(baseStatus());
+  const side = SIDE.find(t=>t[0]===tab);
   const active = TABS.some(t=>t[0]===tab) ? tab : "mission";
+  groupTabs.hidden = false; groupCtx = {form, c};
   app.innerHTML = `
     <div class="casehead" style="background:${COLOURS[c.num]}">
       <div><p>${esc(form)} · Case file ${c.num}</p><h2>${esc(c.title)}</h2></div>
@@ -195,6 +200,7 @@ async function workbook(form, c, tab){
     };
   });
   renderPanel(active, c, form);
+  if (side) sideOpen(side[0]);
   $("#expWord").onclick = () => exportWork(form, c, "word");
   $("#expPdf").onclick = () => exportWork(form, c, "pdf");
   document.getElementById("tab-"+active).scrollIntoView({block:"nearest",inline:"center"});
@@ -205,9 +211,10 @@ async function workbook(form, c, tab){
   });
 }
 
-function renderPanel(tab, c, form, htmlOnly){
-  const P = $("#panel");
+function renderPanel(tab, c, form, htmlOnly, target){
+  const P = target || $("#panel");
   const nextPrev = () => {
+    if (SIDE.some(t=>t[0]===tab)) return "";
     const i = TABS.findIndex(t=>t[0]===tab);
     const prev = TABS[i-1], next = TABS[i+1];
     return `<div class="navbtns">${prev?`<a class="btn ghost" href="#/${form}/${c.num}/${prev[0]}">← ${prev[1]}</a>`:"<span></span>"}${next?`<a class="btn" href="#/${form}/${c.num}/${next[0]}">${next[1]} →</a>`:""}</div>`;
@@ -314,14 +321,15 @@ function renderPanel(tab, c, form, htmlOnly){
     <div class="sec"><h4>Rehearsal checklist</h4>${REHEARSE.map((r,i)=>`<label class="chk"><input type="checkbox" data-k="reh_${i}"><span>${r}</span></label>`).join("")}</div>
     ${who("pitch")}${nextPrev()}`,
   checklist: () => `
-    <h3>Mission checklist</h3><p class="intro">Tick each box when it is done. Your teacher signs off each step before you move on.</p>
+    <p class="intro">Tick each box when it is done. Your teacher signs off each step before you move on.</p>
     ${STEPS.map(s=>`
     <div class="step"><div class="sh"><span>Step ${s[0]}: ${s[1]}</span><span>${s[2]}</span></div><div class="sb">
       ${s[3].map((it,i)=>`<label class="chk"><input type="checkbox" data-k="chk_${s[0]}_${i}"><span>${it}</span></label>`).join("")}
       <div class="sign" data-signwrap="${s[0]}"></div>
     </div></div>`).join("")}${nextPrev()}`,
   marks: () => `
-    <h3>How you will be marked</h3><p class="intro">4 criteria × 8 marks = 32 marks. Check your work against the top band.</p>
+    <p class="intro">4 criteria × 8 marks = 32 marks. Check your work against the top band.</p>
+    <div class="box b-hint"><ul><li>Everyone in the team gets the team mark for A, B and C.</li><li>D can be marked for each person, as you speak.</li><li>If you read from a script, notes or slides full of words, you cannot reach 7–8 for D.</li><li>Spelling and grammar do not lose marks if your meaning is clear.</li></ul></div>
     ${MS.map(m=>`<div class="sec"><h4>${m[0]} <span class="help" style="display:inline">(${m[1]})</span></h4><table class="t ms"><tbody>
       ${m[2].map((b,i)=>`<tr style="background:${BANDFILL[i]}"><td>${["7–8","5–6","3–4","1–2"][i]}</td><td>${b}</td></tr>`).join("")}</tbody></table></div>`).join("")}${nextPrev()}`,
   words: () => `
@@ -411,7 +419,7 @@ function exportWork(form, c, kind){
     return el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.dataset.k;
   };
   let out = "";
-  for (const [id, name] of TABS){
+  for (const [id, name] of [...TABS.slice(0,-1), SIDE[0]]){
     if (["case","marks","words"].includes(id)) continue;
     tmp.innerHTML = renderPanel(id, c, form, true);
     out += `<h2>${esc(name)}</h2>`;
@@ -448,9 +456,21 @@ h3{font-size:12pt;color:#1f3864;margin:16px 0 6px;border-bottom:1px solid #ccc}p
   }
 }
 
-/* =================== SDG PANEL =================== */
-const sdgBtn = $("#sdgTab"), sdgPanel = $("#sdgPanel");
-function sdgOpen(on){ sdgPanel.classList.toggle("on", on); sdgBtn.setAttribute("aria-expanded", on); sdgPanel.setAttribute("aria-hidden", !on); }
-sdgBtn.addEventListener("click", () => sdgOpen(!sdgPanel.classList.contains("on")));
-$("#sdgClose").addEventListener("click", () => sdgOpen(false));
-document.addEventListener("keydown", e => { if (e.key === "Escape") sdgOpen(false); });
+/* =================== SIDE BAR: CHECKLIST, MARK SCHEME, SDGs =================== */
+function sideOpen(which){
+  const sdg = which === "sdg", grp = !!which && !sdg && !!groupCtx;
+  sdgPanel.classList.toggle("on", sdg); sdgBtn.setAttribute("aria-expanded", sdg); sdgPanel.setAttribute("aria-hidden", !sdg);
+  if (grp){
+    $("#groupTitle").textContent = SIDE.find(t=>t[0]===which)[1];
+    renderPanel(which, groupCtx.c, groupCtx.form, false, $("#groupBody"));
+    $("#groupBody").scrollTop = 0;
+  }
+  groupPanel.classList.toggle("on", grp); groupPanel.setAttribute("aria-hidden", !grp); groupPanel.dataset.open = grp ? which : "";
+  document.querySelectorAll("[data-side]").forEach(b=> b.setAttribute("aria-expanded", grp && b.dataset.side===which));
+  document.body.classList.toggle("side-open", sdg || grp);
+}
+document.querySelectorAll("[data-side]").forEach(b=> b.addEventListener("click", () => sideOpen(groupPanel.dataset.open===b.dataset.side ? null : b.dataset.side)));
+sdgBtn.addEventListener("click", () => sideOpen(sdgPanel.classList.contains("on") ? null : "sdg"));
+$("#sdgClose").addEventListener("click", () => sideOpen(null));
+$("#groupClose").addEventListener("click", () => sideOpen(null));
+document.addEventListener("keydown", e => { if (e.key === "Escape") sideOpen(null); });
