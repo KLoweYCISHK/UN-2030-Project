@@ -1,6 +1,6 @@
 /* =================== SETTINGS =================== */
 // Edit config.js to connect Firebase and change the teacher code.
-import { FIREBASE_CONFIG, COLLECTION, TEACHER_CODE, ADMIN_HASH, CODE_CHECKS } from "./config.js";
+import { FIREBASE_CONFIG, COLLECTION, TEACHER_CODE, ADMIN_HASH, CODE_CHECKS } from "./config.js?v=20261129b";
 const FORMS = ["7A","7B","7C","7D","7E","7F","7G"];
 
 /* =================== CONTENT =================== */
