@@ -1,6 +1,6 @@
 /* =================== SETTINGS =================== */
 // Edit config.js to connect Firebase and change the teacher code.
-import { FIREBASE_CONFIG, COLLECTION, TEACHER_CODE } from "./config.js";
+import { FIREBASE_CONFIG, COLLECTION, TEACHER_CODE, ADMIN_HASH, CODE_CHECKS } from "./config.js";
 const FORMS = ["7A","7B","7C","7D","7E","7F","7G"];
 
 /* =================== CONTENT =================== */
@@ -88,6 +88,29 @@ const ta = (id, label, ph="", help="", rows=3) => `<div><label class="f" for="${
 const tx = (id, label, ph="", help="") => `<div><label class="f" for="${id}">${label}${help?`<span class="help">${help}</span>`:""}</label><input type="text" id="${id}" data-k="${id}" placeholder="${esc(ph)}"></div>`;
 const who = tab => `<div class="who"><label for="who_${tab}">Who worked on this tab?</label><input type="text" id="who_${tab}" data-k="who_${tab}" placeholder="Write your names"></div>`;
 
+/* =================== TEACHER VIEW AND TEAM PASSWORDS =================== */
+// Each team's password is worked out from the admin password, so only the teacher view can show it.
+const ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const enc = new TextEncoder();
+const sha = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+const LS = {
+  get: k => { try { return localStorage.getItem("k2030:" + k); } catch(e){ return null; } },
+  set: (k, v) => { try { localStorage.setItem("k2030:" + k, v); } catch(e){} },
+  del: k => { try { localStorage.removeItem("k2030:" + k); } catch(e){} }
+};
+let adminPw = null;
+const checkAdmin = async pw => (await sha("k2030-admin:" + pw)) === ADMIN_HASH;
+async function teamCode(id){
+  const key = await crypto.subtle.importKey("raw", enc.encode(adminPw), {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode("kenya2030:" + id)));
+  return [...sig.slice(0,6)].map(b => ALPHA[b % ALPHA.length]).join("");
+}
+const cleanCode = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const codeOk = async (id, code) => !!CODE_CHECKS[id] && CODE_CHECKS[id] === (await sha(`k2030:${id}:${cleanCode(code)}`)).slice(0,16);
+const canOpen = async id => adminPw ? true : codeOk(id, LS.get("code:" + id));
+function adminChip(){ const a = $("#adminLink"); a.textContent = adminPw ? "Teacher view" : "Teacher login"; a.classList.toggle("on", !!adminPw); }
+{ const p = LS.get("admin"); if (p && await checkAdmin(p)) adminPw = p; adminChip(); }
+
 /* =================== ROUTER =================== */
 window.addEventListener("hashchange", route);
 function route(){
@@ -95,10 +118,12 @@ function route(){
   groupTabs.hidden = true; groupCtx = null; sideOpen(null);
   const parts = location.hash.replace(/^#\/?/,"").split("/").filter(Boolean);
   const [form, cnum, tab] = parts;
+  if (form === "admin") return adminPage(cnum);
   if (!form || !FORMS.includes(form)) return home();
   const c = DATA.cases.find(x => x.num === cnum);
   if (!c) return formPage(form);
-  workbook(form, c, tab || "mission");
+  const h = location.hash;
+  canOpen(`${form}_${c.num}`).then(ok => { if (location.hash !== h) return; ok ? workbook(form, c, tab || "mission") : lockPage(form, c); });
 }
 function crumbs(items){
   $("#crumbs").innerHTML = items.map((it,i)=> it[1] ? `<a href="${it[1]}">${esc(it[0])}</a>` : `<span>${esc(it[0])}</span>`).join('<span class="sep">›</span>');
@@ -155,8 +180,10 @@ function formPage(form){
       <div class="body">
         <div class="vs"><div class="k"><small>Kenya</small><strong>${esc(c.k)}</strong></div><div class="h"><small>Hong Kong</small><strong>${esc(c.hk)}</strong></div></div>
         <div class="meta">Focus: ${esc(c.focus)}</div>
-              </div>
+        <div class="meta" data-cardcode="${c.num}">${adminPw ? "" : "🔒 Your team password opens this case file"}</div>
+      </div>
     </button>`).join("");
+  if (adminPw) DATA.cases.forEach(async c => { const el = document.querySelector(`[data-cardcode="${c.num}"]`); if (el) el.innerHTML = `Team password: <span class="cardcode">${await teamCode(`${form}_${c.num}`)}</span>`; });
   // Saved work is only loaded once a team opens its own case file.
 }
 
@@ -186,6 +213,7 @@ async function workbook(form, c, tab){
     <div class="exportbar"><span>Keep a safe copy of your team’s work:</span>
       <button class="btn ghost" type="button" id="expWord">⬇ Download (Word)</button>
       <button class="btn ghost" type="button" id="expPdf">🖨 Print / Save as PDF</button>
+      ${adminPw ? `<a class="btn ghost" href="#/admin/${form}">← Teacher view: ${esc(form)}</a>` : `<button class="btn ghost" type="button" id="lockBtn">🔒 Lock case file</button>`}
     </div>
     <div class="tabs" role="tablist" aria-label="Log sections">
       ${TABS.map(([id,name])=>`<button class="tab" role="tab" id="tab-${id}" aria-controls="panel" aria-selected="${id===active}" tabindex="${id===active?0:-1}" data-tab="${id}">${name}<span class="dot" data-dot="${id}"></span></button>`).join("")}
@@ -203,6 +231,7 @@ async function workbook(form, c, tab){
   if (side) sideOpen(side[0]);
   $("#expWord").onclick = () => exportWork(form, c, "word");
   $("#expPdf").onclick = () => exportWork(form, c, "pdf");
+  if ($("#lockBtn")) $("#lockBtn").onclick = () => { LS.del(`code:${form}_${c.num}`); location.hash = `#/${form}`; };
   document.getElementById("tab-"+active).scrollIntoView({block:"nearest",inline:"center"});
   unwatch = store.watch(docId, d => {
     doc = d;
@@ -387,17 +416,22 @@ function refreshDynamic(){
   });
 }
 function currentCase(){ const n = location.hash.split("/")[2]; return DATA.cases.find(x=>x.num===n); }
-const has = (...keys) => keys.some(k => { const v = doc[k]; return v !== undefined && v !== "" && v !== false; });
+const hasIn = (d, ...keys) => keys.some(k => { const v = d[k]; return v !== undefined && v !== "" && v !== false; });
+const has = (...keys) => hasIn(doc, ...keys);
+const DONE = {
+  mission: d => hasIn(d,"team_name") && hasIn(d,"m_to"),
+  indicator: d => hasIn(d,"s1_phys") && hasIn(d,"s1_human") && hasIn(d,"s2_sdgs"),
+  research: d => [1,2,3].every(n=>hasIn(d,`s3_${n}_name`)),
+  plan: d => hasIn(d,"s4_choice") && hasIn(d,"s5_10"),
+  pitch: d => [0,1,2,3,4,5].every(i=>hasIn(d,`p_${i}_kw`)) };
+function progress(d){
+  const t = d._updated && d._updated.toDate ? d._updated.toDate() : null;
+  return { tabs: Object.values(DONE).filter(f=>f(d)).length, signed: STEPS.filter(s=>hasIn(d,"sign_"+s[0])).length,
+    when: t ? t.toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "" };
+}
 function updateDots(){
-  const tests = {
-    mission: () => has("team_name") && has("m_to"),
-    case: () => true,
-    indicator: () => has("s1_phys") && has("s1_human") && has("s2_sdgs"),
-    research: () => [1,2,3].every(n=>has(`s3_${n}_name`)),
-    plan: () => has("s4_choice") && has("s5_10"),
-    pitch: () => [0,1,2,3,4,5].every(i=>has(`p_${i}_kw`)),
-    checklist: () => STEPS.every(s=>has("sign_"+s[0])),
-    marks: () => true, words: () => true };
+  const tests = { ...Object.fromEntries(Object.entries(DONE).map(([k,f])=>[k,()=>f(doc)])),
+    case: () => true, checklist: () => STEPS.every(s=>has("sign_"+s[0])), marks: () => true, words: () => true };
   document.querySelectorAll("[data-dot]").forEach(d=>{
     const id=d.dataset.dot;
     if (id==="case"||id==="marks"||id==="words"){ d.style.display="none"; return; }
@@ -405,6 +439,78 @@ function updateDots(){
   });
 }
 route();
+
+/* =================== LOCK PAGE AND TEACHER VIEW =================== */
+function lockPage(form, c){
+  const id = `${form}_${c.num}`;
+  crumbs([["Home","#/"],[form,`#/${form}`],[`Case ${c.num}: ${c.title}`]]);
+  document.title = `${form} · ${c.title}`; setStatus("Locked");
+  app.innerHTML = `<form class="lock" id="lockForm">
+    <div class="band" style="background:${COLOURS[c.num]}"><small>${esc(form)} · Case file ${c.num}</small><b>${esc(c.title)}</b></div>
+    <div class="lockbody"><h2>🔒 Enter your team password</h2>
+      <p class="help">Your teacher gave your team a 6-character password for this case file. You only need it once on this device.</p>
+      <input id="lockCode" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="e.g. AB3XY7" aria-label="Team password">
+      <button class="btn" type="submit">Open case file</button>
+      <p class="lockmsg" id="lockMsg" role="alert"></p></div></form>`;
+  $("#lockCode").focus();
+  $("#lockForm").onsubmit = async e => {
+    e.preventDefault();
+    const v = cleanCode($("#lockCode").value);
+    if (await codeOk(id, v)){ LS.set("code:" + id, v); route(); }
+    else { $("#lockMsg").textContent = "That password is not right. Check it with your teacher."; $("#lockCode").select(); }
+  };
+}
+
+async function adminPage(sel){
+  crumbs([["Home","#/"],["Teacher view"]]); document.title = "Teacher view · Kenya 2030";
+  if (!adminPw){
+    setStatus("Teacher login");
+    app.innerHTML = `<form class="lock" id="admForm">
+      <div class="band" style="background:var(--navy)"><small>Staff only</small><b>Teacher view</b></div>
+      <div class="lockbody"><h2>Teacher login</h2>
+        <p class="help">See every form, each team’s password, and all teams’ work and progress. This device stays logged in until you log out.</p>
+        <input type="password" id="admPw" autocomplete="current-password" placeholder="Admin password" aria-label="Admin password">
+        <button class="btn" type="submit">Log in</button>
+        <p class="lockmsg" id="admMsg" role="alert"></p></div></form>`;
+    $("#admPw").focus();
+    $("#admForm").onsubmit = async e => {
+      e.preventDefault();
+      const p = $("#admPw").value;
+      if (await checkAdmin(p)){ adminPw = p; LS.set("admin", p); adminChip(); route(); }
+      else { $("#admMsg").textContent = "That password is not right."; $("#admPw").value = ""; }
+    };
+    return;
+  }
+  const form = FORMS.includes(sel) ? sel : FORMS[0];
+  crumbs([["Home","#/"],["Teacher view","#/admin"],[form]]);
+  setStatus("Loading…");
+  app.innerHTML = `
+    <div class="admhead"><h2>Teacher view</h2>
+      <div><button class="btn ghost" type="button" id="admPrint">🖨 Print ${form} passwords</button> <button class="btn ghost" type="button" id="admOut">Log out</button></div></div>
+    <div class="tabs admtabs" role="tablist" aria-label="Forms">${FORMS.map(f=>`<a class="tab" role="tab" aria-selected="${f===form}" href="#/admin/${f}">${f}</a>`).join("")}</div>
+    <section class="panel"><p class="intro">Give each team its password. Click a case file to see that team’s work. You do not need the passwords on this device.</p>
+      <div class="cases" id="admCases"></div></section>`;
+  $("#admOut").onclick = () => { adminPw = null; LS.del("admin"); adminChip(); location.hash = "#/"; };
+  $("#admPrint").onclick = () => print();
+  const h = location.hash;
+  const rows = await Promise.all(DATA.cases.map(async c => {
+    const id = `${form}_${c.num}`;
+    const [code, d] = await Promise.all([teamCode(id), store.get(id).catch(()=>({}))]);
+    return { c, code, d, p: progress(d) };
+  }));
+  if (location.hash !== h) return;
+  $("#admCases").innerHTML = rows.map(({c, code, d, p}) => `
+    <a class="casecard admcard" href="#/${form}/${c.num}">
+      <div class="band" style="background:${COLOURS[c.num]}"><small>${form} · Case file ${c.num}</small><b>${esc(c.title)}</b></div>
+      <div class="body">
+        <div class="code"><small>Team password</small><strong>${code}</strong></div>
+        <div class="meta"><b>Team:</b> ${esc(d.team_name || "Not started")}</div>
+        <div class="meta"><b>Tabs done:</b> ${p.tabs}/5 · <b>Steps signed off:</b> ${p.signed}/6</div>
+        <div class="bar" aria-hidden="true"><i style="width:${Math.round(p.tabs/5*100)}%"></i></div>
+        <div class="meta">${p.when ? "Last saved " + esc(p.when) : (d.team_name || p.tabs ? "" : "No work saved yet")}</div>
+      </div></a>`).join("");
+  setStatus(baseStatus());
+}
 
 /* =================== EXPORT =================== */
 // Builds a copy of everything the team has written (from this page, so it works even if saving online failed).
