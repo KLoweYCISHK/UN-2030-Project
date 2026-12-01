@@ -132,7 +132,10 @@ async function addGroup(form, c){
 }
 async function removeGroup(form, c){
   const n = groupCount(form, c.num);
-  if (n < 2 || !confirm(`Remove ${c.title} ${n}? It has no saved work.`)) return;
+  if (n < 2) return;
+  const d = await store.get(`${form}_${c.num}_${n}`).catch(() => ({}));
+  const work = Object.keys(d).some(k => k !== "_updated" && hasIn(d, k));
+  if (!confirm(work ? `${c.title} ${n} has saved work${d.team_name ? ` (team: ${d.team_name})` : ""}. Remove the group anyway?\n\nIts work is kept, and comes back if you add ${c.title} ${n} again.` : `Remove ${c.title} ${n}?`)) return;
   try { await store.set(GROUPS_ID, `n_${form}_${c.num}`, n - 1); groups[`n_${form}_${c.num}`] = n - 1; toast(`Removed ${c.title} ${n}`); route(); }
   catch(e){ console.error(e); toast("Could not remove the group – check your connection"); }
 }
@@ -209,11 +212,14 @@ function home(){
 function formPage(form){
   crumbs([["Home","#/"],[form]]); document.title = `${form} · Kenya 2030`; setStatus(baseStatus());
   app.innerHTML = (adminPw ? `
-    <div class="addgroup"><div><b>Teacher: two teams doing the same indicator?</b><br><span class="help">Add another group. It gets its own log book and password, e.g. Infant Mortality 2.</span></div>
-      <div class="addgroup-go"><label for="addCase" class="sr">Indicator</label><select id="addCase">${DATA.cases.map(c=>`<option value="${c.num}">${esc(c.title)} ${groupCount(form, c.num) + 1}</option>`).join("")}</select>
-      <button class="btn" type="button" id="addBtn">＋ Add group</button></div></div>` : "")
+    <div class="addgroup"><div><b>Teacher: two teams doing the same indicator?</b><br><span class="help">Add another group. It gets its own log book and password, e.g. Infant Mortality 2. Added the wrong one? Remove it.</span></div>
+      <div class="addgroup-ctrls"><div class="addgroup-go"><label for="addCase" class="sr">Indicator</label><select id="addCase">${DATA.cases.map(c=>`<option value="${c.num}">${esc(c.title)} ${groupCount(form, c.num) + 1}</option>`).join("")}</select>
+      <button class="btn" type="button" id="addBtn">＋ Add group</button></div>
+      ${DATA.cases.some(c => groupCount(form, c.num) > 1) ? `<div class="addgroup-go addgroup-rem"><label for="remCase" class="sr">Group to remove</label><select id="remCase">${DATA.cases.filter(c => groupCount(form, c.num) > 1).map(c=>`<option value="${c.num}">${esc(c.title)} ${groupCount(form, c.num)}</option>`).join("")}</select>
+      <button class="btn ghost" type="button" id="remBtn">✕ Remove group</button></div>` : ""}</div></div>` : "")
     + `<p class="label">Step 2: open your team’s case file</p><div class="cases" id="cases"></div>`;
   if (adminPw) $("#addBtn").onclick = e => { e.target.disabled = true; addGroup(form, DATA.cases.find(x => x.num === $("#addCase").value)); };
+  if ($("#remBtn")) $("#remBtn").onclick = () => removeGroup(form, DATA.cases.find(x => x.num === $("#remCase").value));
   const wrap = $("#cases");
   const list = allGroups(form);
   wrap.innerHTML = list.map(c => `
@@ -542,8 +548,7 @@ async function adminPage(sel){
   if (location.hash !== h) return;
   const actions = (c, d) => {
     const n = groupCount(form, c.num); if (c.g !== n) return "";
-    const empty = !Object.keys(d).some(k => k !== "_updated" && hasIn(d, k));
-    return `<div class="admact"><button class="btn ghost" type="button" data-addg="${c.num}">＋ Add another group</button>${n > 1 && empty ? `<button class="btn ghost" type="button" data-remg="${c.num}">Remove ${esc(c.label)}</button>` : ""}</div>`;
+    return `<div class="admact"><button class="btn ghost" type="button" data-addg="${c.num}">＋ Add another group</button>${n > 1 ? `<button class="btn ghost" type="button" data-remg="${c.num}">Remove ${esc(c.label)}</button>` : ""}</div>`;
   };
   $("#admCases").innerHTML = rows.map(({c, code, d, p}) => `
     <div class="casecard admcard"><a class="admlink" href="#/${form}/${c.slug}">

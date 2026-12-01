@@ -201,6 +201,9 @@ body.side-open .sidetabs{right:min(720px,94vw);z-index:60}
 .admcard{color:inherit;text-decoration:none;cursor:default}
 .addgroup{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:var(--hint);border:1px dashed #d9b84a;border-radius:var(--r);padding:14px 18px;margin-bottom:18px}
 .addgroup-go{display:flex;gap:8px;flex-wrap:wrap}
+.addgroup-ctrls{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.addgroup-go select{flex:1;min-width:210px}
+.addgroup-go .btn{min-width:150px}
 .addgroup select{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .admlink{display:block;color:inherit;text-decoration:none}
