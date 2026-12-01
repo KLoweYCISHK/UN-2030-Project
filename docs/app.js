@@ -207,8 +207,13 @@ function home(){
 
 /* =================== FORM PAGE =================== */
 function formPage(form){
-  crumbs([["Home","#/"],[form]]); document.title = `${form} · Kenya 2030`;
-  app.innerHTML = `<p class="label">Step 2: open your team’s case file</p><div class="cases" id="cases"></div>`;
+  crumbs([["Home","#/"],[form]]); document.title = `${form} · Kenya 2030`; setStatus(baseStatus());
+  app.innerHTML = (adminPw ? `
+    <div class="addgroup"><div><b>Teacher: two teams doing the same indicator?</b><br><span class="help">Add another group. It gets its own log book and password, e.g. Infant Mortality 2.</span></div>
+      <div class="addgroup-go"><label for="addCase" class="sr">Indicator</label><select id="addCase">${DATA.cases.map(c=>`<option value="${c.num}">${esc(c.title)} ${groupCount(form, c.num) + 1}</option>`).join("")}</select>
+      <button class="btn" type="button" id="addBtn">＋ Add group</button></div></div>` : "")
+    + `<p class="label">Step 2: open your team’s case file</p><div class="cases" id="cases"></div>`;
+  if (adminPw) $("#addBtn").onclick = e => { e.target.disabled = true; addGroup(form, DATA.cases.find(x => x.num === $("#addCase").value)); };
   const wrap = $("#cases");
   const list = allGroups(form);
   wrap.innerHTML = list.map(c => `
