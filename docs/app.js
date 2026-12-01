@@ -623,17 +623,123 @@ h1{font-size:18pt;color:#1f3864;margin:0 0 4px}h2{font-size:14pt;color:#fff;back
 h3{font-size:12pt;color:#1f3864;margin:16px 0 6px;border-bottom:1px solid #ccc}p{margin:6px 0}.meta{color:#555}</style></head>
 <body><h1>${esc(title)}</h1><p class="meta">Team: ${esc(val("team_name") || "—")} · Exported ${new Date().toLocaleString("en-GB")}</p>${out}</body></html>`;
   if (kind === "word") {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["\ufeff", html], {type: "application/msword"}));
-    a.download = `Kenya2030_${form}_case${c.slug}.doc`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    const name = `Kenya2030_${form}_case${c.slug}.docx`;
+    const blob = new Blob([htmlToDocx(html)], {type: DOCX_MIME});
+    // iPad / phone: open the share sheet so students can tap "Save to Files" or open it in Word.
+    let file = null;
+    try { file = new File([blob], name, {type: DOCX_MIME}); } catch(e) {}
+    const touch = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+    if (touch && file && navigator.canShare && navigator.canShare({files:[file]})) {
+      navigator.share({files:[file], title: name})
+        .then(() => toast("Saved a copy"))
+        .catch(err => { if (err && err.name !== "AbortError") downloadBlob(blob, name); });
+      return;
+    }
+    downloadBlob(blob, name);
     toast("Downloaded a copy");
   } else {
     const w = window.open("", "_blank");
     if (!w) { toast("Allow pop-ups to print"); return; }
     w.document.write(html + "<script>setTimeout(()=>print(),400)<\/script>"); w.document.close();
   }
+}
+
+/* =================== WORD (.docx) EXPORT =================== */
+// Builds a real Word file in the browser (no extra libraries), so it opens in Word, Pages and Files on iPad.
+const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+function downloadBlob(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+function htmlToDocx(html){
+  const body = new DOMParser().parseFromString(html, "text/html").body;
+  const x = s => String(s).replace(/[^\x09\x0A\x0D\x20-퟿-�\uD800-􏰀-\uDFFF]/g, "")
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const runs = (node, f) => {
+    let r = "";
+    node.childNodes.forEach(n => {
+      if (n.nodeType === 3) {
+        const t = n.textContent.replace(/\s+/g, " ");
+        if (!t) return;
+        let rp = "";
+        if (f.b) rp += "<w:b/>";
+        if (f.i) rp += "<w:i/>";
+        if (f.color) rp += `<w:color w:val="${f.color}"/>`;
+        if (f.sz) rp += `<w:sz w:val="${f.sz}"/><w:szCs w:val="${f.sz}"/>`;
+        r += `<w:r>${rp ? `<w:rPr>${rp}</w:rPr>` : ""}<w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+      } else if (n.nodeType === 1) {
+        const tag = n.tagName.toLowerCase();
+        if (tag === "br") { r += "<w:r><w:br/></w:r>"; return; }
+        const g = {...f};
+        if (tag === "b" || tag === "strong") g.b = true;
+        if (tag === "i" || tag === "em") g.i = true;
+        const m = (n.getAttribute("style") || "").match(/color:\s*#([0-9a-f]{3,6})/i);
+        if (m) g.color = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1];
+        r += runs(n, g);
+      }
+    });
+    return r;
+  };
+  let paras = "";
+  body.childNodes.forEach(n => {
+    if (n.nodeType !== 1) return;
+    const tag = n.tagName.toLowerCase();
+    let pPr = "", f = {};
+    if (tag === "h1") { pPr = '<w:spacing w:after="80"/>'; f = {b:true, color:"1F3864", sz:36}; }
+    else if (tag === "h2") { pPr = '<w:shd w:val="clear" w:color="auto" w:fill="1F3864"/><w:spacing w:before="360" w:after="160"/>'; f = {b:true, color:"FFFFFF", sz:28}; }
+    else if (tag === "h3") { pPr = '<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="CCCCCC"/></w:pBdr><w:spacing w:before="240" w:after="100"/>'; f = {b:true, color:"1F3864", sz:24}; }
+    else if (n.classList.contains("meta")) { f = {color:"555555"}; }
+    if (tag === "h1" || tag === "h2" || tag === "h3") pPr = '<w:keepNext/>' + pPr;
+    paras += `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ""}${runs(n, f)}</w:p>`;
+  });
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const files = {
+    "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`,
+    "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
+    "word/_rels/document.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    "word/styles.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`,
+    "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${paras}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`
+  };
+  return zipStore(files);
+}
+
+// Minimal ZIP writer (stored, no compression) — a .docx is a zip of XML files.
+function zipStore(files){
+  const enc = new TextEncoder();
+  const crcT = zipStore.t || (zipStore.t = Array.from({length:256}, (_, n) => { let c = n; for (let k=0;k<8;k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; }));
+  const crc = d => { let c = 0xFFFFFFFF; for (let i=0;i<d.length;i++) c = crcT[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const now = new Date();
+  const dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  const dd = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  const parts = [], central = []; let off = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const nb = enc.encode(name), data = enc.encode(text), c = crc(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, dt, true); lh.setUint16(12, dd, true); lh.setUint32(14, c, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, nb.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), nb, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, dt, true); ch.setUint16(14, dd, true); ch.setUint32(16, c, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, nb.length, true);
+    ch.setUint32(42, off, true);
+    central.push(new Uint8Array(ch.buffer), nb);
+    off += 30 + nb.length + data.length;
+  }
+  const cSize = central.reduce((s, a) => s + a.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, Object.keys(files).length, true); end.setUint16(10, Object.keys(files).length, true);
+  end.setUint32(12, cSize, true); end.setUint32(16, off, true);
+  const all = [...parts, ...central, new Uint8Array(end.buffer)];
+  const out = new Uint8Array(all.reduce((s, a) => s + a.length, 0)); let p = 0;
+  for (const a of all) { out.set(a, p); p += a.length; }
+  return out;
 }
 
 /* =================== SIDE BAR: CHECKLIST, MARK SCHEME, SDGs =================== */
