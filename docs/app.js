@@ -113,7 +113,13 @@ const canOpen = async id => adminPw ? true : codeOk(id, LS.get("code:" + id));
 // Extra groups added in the teacher view are 7C_2_2, 7C_2_3 … Their number and password checks are kept in the "_groups" document.
 const GROUPS_ID = "_groups", MAXG = 9;
 let groups = {};
-const loadGroups = async () => { try { groups = await store.get(GROUPS_ID); } catch(e){} return groups; };
+// The small "_groups" list is fetched once, and again only on pages that list case files (form page, teacher view).
+let groupsLoaded = false;
+const loadGroups = async (fresh = false) => {
+  if (groupsLoaded && !fresh) return groups;
+  try { groups = await store.get(GROUPS_ID); groupsLoaded = true; } catch(e){}
+  return groups;
+};
 const groupCount = (form, num) => Math.min(MAXG, Math.max(1, +groups[`n_${form}_${num}`] || 1));
 const gcase = (c, form, g) => ({ ...c, g, slug: g > 1 ? `${c.num}-${g}` : c.num, id: g > 1 ? `${form}_${c.num}_${g}` : `${form}_${c.num}`,
   label: groupCount(form, c.num) > 1 ? `${c.title} ${g}` : c.title });
@@ -145,15 +151,17 @@ function adminChip(){ const a = $("#adminLink"); a.textContent = adminPw ? "Teac
 /* =================== ROUTER =================== */
 window.addEventListener("hashchange", route);
 function route(){
-  unwatch(); unwatch = () => {};
-  groupTabs.hidden = true; groupCtx = null; sideOpen(null);
   const parts = location.hash.replace(/^#\/?/,"").split("/").filter(Boolean);
   const [form, slug, tab] = parts;
+  // Same team's log already open: just switch tab, without loading anything again.
+  if (groupCtx && form === groupCtx.form && slug === groupCtx.c.slug && $("#panel")) return switchTab(tab || "mission");
+  unwatch(); unwatch = () => {};
+  groupTabs.hidden = true; groupCtx = null; sideOpen(null);
   const h = location.hash;
-  if (form === "admin") return loadGroups().then(() => { if (location.hash === h) adminPage(slug); });
+  if (form === "admin") return loadGroups(true).then(() => { if (location.hash === h) adminPage(slug); });
   if (!form || !FORMS.includes(form)) return home();
   setStatus("Loading…");
-  loadGroups().then(async () => {
+  loadGroups(!slug).then(async () => {
     if (location.hash !== h) return;
     const [num, gs] = String(slug || "").split("-"), g = +gs || 1;
     const c = DATA.cases.find(x => x.num === num);
@@ -286,6 +294,18 @@ async function workbook(form, c, tab){
     document.querySelectorAll("[data-k]").forEach(el => { if (el !== document.activeElement) fill(el); });
     refreshDynamic(); updateDots();
   });
+}
+
+function switchTab(tab){
+  const {form, c} = groupCtx;
+  const side = SIDE.find(t => t[0] === tab);
+  if (side) return sideOpen(side[0]);
+  const active = TABS.some(t => t[0] === tab) ? tab : "mission";
+  sideOpen(null);
+  document.querySelectorAll(".tab[data-tab]").forEach(b => { const on = b.dataset.tab === active; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+  $("#panel").setAttribute("aria-labelledby", "tab-" + active);
+  renderPanel(active, c, form);
+  document.getElementById("tab-" + active).scrollIntoView({block:"nearest", inline:"center"});
 }
 
 function renderPanel(tab, c, form, htmlOnly, target){
