@@ -18,7 +18,7 @@ A web workbook for the Year 7 Kenya 2030 project. Students choose their form (7A
 3. Turn on **Firestore Database** (Build → Firestore Database → Create database).
 4. Copy the contents of `firestore.rules` into Firestore → **Rules**, then **Publish**.
 
-Each team saves to one document, e.g. `kenya2030/7C_2`. Every box saves on its own and updates live, so teammates on different iPads do not overwrite each other.
+Each team saves to one document, e.g. `kenya2030/7C_2`. If two teams in a form do the same indicator, the teacher view's **＋ Add another group** button adds e.g. *Infant Mortality 2* (`kenya2030/7C_2_2`) with its own password; the list of extra groups is kept in `kenya2030/_groups`. Every box saves on its own and updates live, so teammates on different iPads do not overwrite each other.
 
 ## Put it online (choose one)
 **GitHub Pages**: push this repo to GitHub → Settings → Pages → Source: *Deploy from a branch* → Branch `main`, folder `/docs` → Save. Your link appears after a minute or two.

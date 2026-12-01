@@ -106,8 +106,36 @@ async function teamCode(id){
   return [...sig.slice(0,6)].map(b => ALPHA[b % ALPHA.length]).join("");
 }
 const cleanCode = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-const codeOk = async (id, code) => !!CODE_CHECKS[id] && CODE_CHECKS[id] === (await sha(`k2030:${id}:${cleanCode(code)}`)).slice(0,16);
+const codeOk = async (id, code) => { const chk = CODE_CHECKS[id] || groups["chk_" + id]; return !!chk && chk === (await sha(`k2030:${id}:${cleanCode(code)}`)).slice(0,16); };
 const canOpen = async id => adminPw ? true : codeOk(id, LS.get("code:" + id));
+/* =================== EXTRA GROUPS ON ONE CASE FILE =================== */
+// Group 1 keeps the usual id (e.g. 7C_2), so existing work and passwords do not change.
+// Extra groups added in the teacher view are 7C_2_2, 7C_2_3 … Their number and password checks are kept in the "_groups" document.
+const GROUPS_ID = "_groups", MAXG = 9;
+let groups = {};
+const loadGroups = async () => { try { groups = await store.get(GROUPS_ID); } catch(e){} return groups; };
+const groupCount = (form, num) => Math.min(MAXG, Math.max(1, +groups[`n_${form}_${num}`] || 1));
+const gcase = (c, form, g) => ({ ...c, g, slug: g > 1 ? `${c.num}-${g}` : c.num, id: g > 1 ? `${form}_${c.num}_${g}` : `${form}_${c.num}`,
+  label: groupCount(form, c.num) > 1 ? `${c.title} ${g}` : c.title });
+const allGroups = form => DATA.cases.flatMap(c => Array.from({length: groupCount(form, c.num)}, (_, i) => gcase(c, form, i + 1)));
+async function addGroup(form, c){
+  const n = groupCount(form, c.num);
+  if (n >= MAXG) return toast(`${MAXG} groups is the most for one case file`);
+  const id = `${form}_${c.num}_${n + 1}`;
+  try {
+    const chk = (await sha(`k2030:${id}:${await teamCode(id)}`)).slice(0,16);
+    await store.set(GROUPS_ID, "chk_" + id, chk);
+    await store.set(GROUPS_ID, `n_${form}_${c.num}`, n + 1);
+    groups["chk_" + id] = chk; groups[`n_${form}_${c.num}`] = n + 1;
+    toast(`Added ${c.title} ${n + 1}`); route();
+  } catch(e){ console.error(e); toast("Could not add the group – check the Firestore rules"); }
+}
+async function removeGroup(form, c){
+  const n = groupCount(form, c.num);
+  if (n < 2 || !confirm(`Remove ${c.title} ${n}? It has no saved work.`)) return;
+  try { await store.set(GROUPS_ID, `n_${form}_${c.num}`, n - 1); groups[`n_${form}_${c.num}`] = n - 1; toast(`Removed ${c.title} ${n}`); route(); }
+  catch(e){ console.error(e); toast("Could not remove the group – check your connection"); }
+}
 function adminChip(){ const a = $("#adminLink"); a.textContent = adminPw ? "Teacher view" : "Teacher login"; a.classList.toggle("on", !!adminPw); }
 { const p = LS.get("admin"); if (p && await checkAdmin(p)) adminPw = p; adminChip(); }
 
@@ -117,13 +145,21 @@ function route(){
   unwatch(); unwatch = () => {};
   groupTabs.hidden = true; groupCtx = null; sideOpen(null);
   const parts = location.hash.replace(/^#\/?/,"").split("/").filter(Boolean);
-  const [form, cnum, tab] = parts;
-  if (form === "admin") return adminPage(cnum);
-  if (!form || !FORMS.includes(form)) return home();
-  const c = DATA.cases.find(x => x.num === cnum);
-  if (!c) return formPage(form);
+  const [form, slug, tab] = parts;
   const h = location.hash;
-  canOpen(`${form}_${c.num}`).then(ok => { if (location.hash !== h) return; ok ? workbook(form, c, tab || "mission") : lockPage(form, c); });
+  if (form === "admin") return loadGroups().then(() => { if (location.hash === h) adminPage(slug); });
+  if (!form || !FORMS.includes(form)) return home();
+  setStatus("Loading…");
+  loadGroups().then(async () => {
+    if (location.hash !== h) return;
+    const [num, gs] = String(slug || "").split("-"), g = +gs || 1;
+    const c = DATA.cases.find(x => x.num === num);
+    if (!c || g > groupCount(form, num)) return formPage(form);
+    const cg = gcase(c, form, g);
+    const ok = await canOpen(cg.id);
+    if (location.hash !== h) return;
+    ok ? workbook(form, cg, tab || "mission") : lockPage(form, cg);
+  });
 }
 function crumbs(items){
   $("#crumbs").innerHTML = items.map((it,i)=> it[1] ? `<a href="${it[1]}">${esc(it[0])}</a>` : `<span>${esc(it[0])}</span>`).join('<span class="sep">›</span>');
@@ -174,16 +210,17 @@ function formPage(form){
   crumbs([["Home","#/"],[form]]); document.title = `${form} · Kenya 2030`;
   app.innerHTML = `<p class="label">Step 2: open your team’s case file</p><div class="cases" id="cases"></div>`;
   const wrap = $("#cases");
-  wrap.innerHTML = DATA.cases.map(c => `
-    <button class="casecard" onclick="location.hash='#/${form}/${c.num}'" aria-label="Case file ${c.num}: ${esc(c.title)}">
-      <div class="band" style="background:${COLOURS[c.num]}"><small>Case file ${c.num}</small><b>${esc(c.title)}</b></div>
+  const list = allGroups(form);
+  wrap.innerHTML = list.map(c => `
+    <button class="casecard" onclick="location.hash='#/${form}/${c.slug}'" aria-label="Case file ${c.num}: ${esc(c.label)}">
+      <div class="band" style="background:${COLOURS[c.num]}"><small>Case file ${c.num}</small><b>${esc(c.label)}</b></div>
       <div class="body">
         <div class="vs"><div class="k"><small>Kenya</small><strong>${esc(c.k)}</strong></div><div class="h"><small>Hong Kong</small><strong>${esc(c.hk)}</strong></div></div>
         <div class="meta">Focus: ${esc(c.focus)}</div>
-        <div class="meta" data-cardcode="${c.num}">${adminPw ? "" : "🔒 Your team password opens this case file"}</div>
+        <div class="meta" data-cardcode="${c.slug}">${adminPw ? "" : "🔒 Your team password opens this case file"}</div>
       </div>
     </button>`).join("");
-  if (adminPw) DATA.cases.forEach(async c => { const el = document.querySelector(`[data-cardcode="${c.num}"]`); if (el) el.innerHTML = `Team password: <span class="cardcode">${await teamCode(`${form}_${c.num}`)}</span>`; });
+  if (adminPw) list.forEach(async c => { const el = document.querySelector(`[data-cardcode="${c.slug}"]`); if (el) el.innerHTML = `Team password: <span class="cardcode">${await teamCode(c.id)}</span>`; });
   // Saved work is only loaded once a team opens its own case file.
 }
 
@@ -194,9 +231,9 @@ const TABS = [
 const SIDE = [["checklist","Checklist"],["marks","Mark scheme"]];
 
 async function workbook(form, c, tab){
-  docId = `${form}_${c.num}`;
-  crumbs([["Home","#/"],[form,`#/${form}`],[`Case ${c.num}: ${c.title}`]]);
-  document.title = `${form} · ${c.title}`;
+  docId = c.id;
+  crumbs([["Home","#/"],[form,`#/${form}`],[`Case ${c.num}: ${c.label}`]]);
+  document.title = `${form} · ${c.label}`;
   document.documentElement.style.setProperty("--accentc", COLOURS[c.num]);
   setStatus("Loading…");
   doc = await store.get(docId).catch(()=>({}));
@@ -206,7 +243,7 @@ async function workbook(form, c, tab){
   groupTabs.hidden = false; groupCtx = {form, c};
   app.innerHTML = `
     <div class="casehead" style="background:${COLOURS[c.num]}">
-      <div><p>${esc(form)} · Case file ${c.num}</p><h2>${esc(c.title)}</h2></div>
+      <div><p>${esc(form)} · Case file ${c.num}</p><h2>${esc(c.label)}</h2></div>
       <p>Kenya <b>${esc(c.k)}</b> vs Hong Kong <b>${esc(c.hk)}</b> · ${esc(c.focus)}</p>
       <p id="teamline" style="margin-left:auto"></p>
     </div>
@@ -220,7 +257,7 @@ async function workbook(form, c, tab){
     </div>
     <section class="panel" id="panel" role="tabpanel" aria-labelledby="tab-${active}"></section>`;
   document.querySelectorAll(".tab").forEach(b=>{
-    b.onclick = () => { location.hash = `#/${form}/${c.num}/${b.dataset.tab}`; };
+    b.onclick = () => { location.hash = `#/${form}/${c.slug}/${b.dataset.tab}`; };
     b.onkeydown = e => {
       const tabs=[...document.querySelectorAll(".tab")]; let i=tabs.indexOf(b);
       if (e.key==="ArrowRight") i=(i+1)%tabs.length; else if (e.key==="ArrowLeft") i=(i-1+tabs.length)%tabs.length; else return;
@@ -231,7 +268,7 @@ async function workbook(form, c, tab){
   if (side) sideOpen(side[0]);
   $("#expWord").onclick = () => exportWork(form, c, "word");
   $("#expPdf").onclick = () => exportWork(form, c, "pdf");
-  if ($("#lockBtn")) $("#lockBtn").onclick = () => { LS.del(`code:${form}_${c.num}`); location.hash = `#/${form}`; };
+  if ($("#lockBtn")) $("#lockBtn").onclick = () => { LS.del(`code:${c.id}`); location.hash = `#/${form}`; };
   document.getElementById("tab-"+active).scrollIntoView({block:"nearest",inline:"center"});
   unwatch = store.watch(docId, d => {
     doc = d;
@@ -246,7 +283,7 @@ function renderPanel(tab, c, form, htmlOnly, target){
     if (SIDE.some(t=>t[0]===tab)) return "";
     const i = TABS.findIndex(t=>t[0]===tab);
     const prev = TABS[i-1], next = TABS[i+1];
-    return `<div class="navbtns">${prev?`<a class="btn ghost" href="#/${form}/${c.num}/${prev[0]}">← ${prev[1]}</a>`:"<span></span>"}${next?`<a class="btn" href="#/${form}/${c.num}/${next[0]}">${next[1]} →</a>`:""}</div>`;
+    return `<div class="navbtns">${prev?`<a class="btn ghost" href="#/${form}/${c.slug}/${prev[0]}">← ${prev[1]}</a>`:"<span></span>"}${next?`<a class="btn" href="#/${form}/${c.slug}/${next[0]}">${next[1]} →</a>`:""}</div>`;
   };
   const V = {
   mission: () => `
@@ -415,7 +452,7 @@ function refreshDynamic(){
     $("#ub_"+s).onclick = ()=>{ if ($("#ucode_"+s).value.trim()===TEACHER_CODE){ save("sign_"+s, "", true); w.innerHTML=""; refreshDynamic(); } else toast("That code is not right"); };
   });
 }
-function currentCase(){ const n = location.hash.split("/")[2]; return DATA.cases.find(x=>x.num===n); }
+function currentCase(){ const n = (location.hash.split("/")[2] || "").split("-")[0]; return DATA.cases.find(x=>x.num===n); }
 const hasIn = (d, ...keys) => keys.some(k => { const v = d[k]; return v !== undefined && v !== "" && v !== false; });
 const has = (...keys) => hasIn(doc, ...keys);
 const DONE = {
@@ -442,11 +479,11 @@ route();
 
 /* =================== LOCK PAGE AND TEACHER VIEW =================== */
 function lockPage(form, c){
-  const id = `${form}_${c.num}`;
-  crumbs([["Home","#/"],[form,`#/${form}`],[`Case ${c.num}: ${c.title}`]]);
-  document.title = `${form} · ${c.title}`; setStatus("Locked");
+  const id = c.id;
+  crumbs([["Home","#/"],[form,`#/${form}`],[`Case ${c.num}: ${c.label}`]]);
+  document.title = `${form} · ${c.label}`; setStatus("Locked");
   app.innerHTML = `<form class="lock" id="lockForm">
-    <div class="band" style="background:${COLOURS[c.num]}"><small>${esc(form)} · Case file ${c.num}</small><b>${esc(c.title)}</b></div>
+    <div class="band" style="background:${COLOURS[c.num]}"><small>${esc(form)} · Case file ${c.num}</small><b>${esc(c.label)}</b></div>
     <div class="lockbody"><h2>🔒 Enter your team password</h2>
       <p class="help">Your teacher gave your team a 6-character password for this case file. You only need it once on this device.</p>
       <input id="lockCode" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="e.g. AB3XY7" aria-label="Team password">
@@ -488,27 +525,34 @@ async function adminPage(sel){
     <div class="admhead"><h2>Teacher view</h2>
       <div><button class="btn ghost" type="button" id="admPrint">🖨 Print ${form} passwords</button> <button class="btn ghost" type="button" id="admOut">Log out</button></div></div>
     <div class="tabs admtabs" role="tablist" aria-label="Forms">${FORMS.map(f=>`<a class="tab" role="tab" aria-selected="${f===form}" href="#/admin/${f}">${f}</a>`).join("")}</div>
-    <section class="panel"><p class="intro">Give each team its password. Click a case file to see that team’s work. You do not need the passwords on this device.</p>
+    <section class="panel"><p class="intro">Give each team its password. Click a case file to see that team’s work. You do not need the passwords on this device. If two teams in a form are doing the same indicator, use <b>＋ Add another group</b> to give the second team its own log and password.</p>
       <div class="cases" id="admCases"></div></section>`;
   $("#admOut").onclick = () => { adminPw = null; LS.del("admin"); adminChip(); location.hash = "#/"; };
   $("#admPrint").onclick = () => print();
   const h = location.hash;
-  const rows = await Promise.all(DATA.cases.map(async c => {
-    const id = `${form}_${c.num}`;
-    const [code, d] = await Promise.all([teamCode(id), store.get(id).catch(()=>({}))]);
+  const rows = await Promise.all(allGroups(form).map(async c => {
+    const [code, d] = await Promise.all([teamCode(c.id), store.get(c.id).catch(()=>({}))]);
     return { c, code, d, p: progress(d) };
   }));
   if (location.hash !== h) return;
+  const actions = (c, d) => {
+    const n = groupCount(form, c.num); if (c.g !== n) return "";
+    const empty = !Object.keys(d).some(k => k !== "_updated" && hasIn(d, k));
+    return `<div class="admact"><button class="btn ghost" type="button" data-addg="${c.num}">＋ Add another group</button>${n > 1 && empty ? `<button class="btn ghost" type="button" data-remg="${c.num}">Remove ${esc(c.label)}</button>` : ""}</div>`;
+  };
   $("#admCases").innerHTML = rows.map(({c, code, d, p}) => `
-    <a class="casecard admcard" href="#/${form}/${c.num}">
-      <div class="band" style="background:${COLOURS[c.num]}"><small>${form} · Case file ${c.num}</small><b>${esc(c.title)}</b></div>
+    <div class="casecard admcard"><a class="admlink" href="#/${form}/${c.slug}">
+      <div class="band" style="background:${COLOURS[c.num]}"><small>${form} · Case file ${c.num}</small><b>${esc(c.label)}</b></div>
       <div class="body">
         <div class="code"><small>Team password</small><strong>${code}</strong></div>
         <div class="meta"><b>Team:</b> ${esc(d.team_name || "Not started")}</div>
         <div class="meta"><b>Tabs done:</b> ${p.tabs}/5 · <b>Steps signed off:</b> ${p.signed}/6</div>
         <div class="bar" aria-hidden="true"><i style="width:${Math.round(p.tabs/5*100)}%"></i></div>
         <div class="meta">${p.when ? "Last saved " + esc(p.when) : (d.team_name || p.tabs ? "" : "No work saved yet")}</div>
-      </div></a>`).join("");
+      </div></a>${actions(c, d)}</div>`).join("");
+  const byNum = n => DATA.cases.find(x => x.num === n);
+  document.querySelectorAll("[data-addg]").forEach(b => b.onclick = () => { b.disabled = true; addGroup(form, byNum(b.dataset.addg)); });
+  document.querySelectorAll("[data-remg]").forEach(b => b.onclick = () => removeGroup(form, byNum(b.dataset.remg)));
   setStatus(baseStatus());
 }
 
@@ -542,7 +586,7 @@ function exportWork(form, c, kind){
     if (id === "plan") out += `<p><b>Proposal format:</b> ${esc(val("format") || "—")}</p>`;
   }
   out = out.replace(/<h3>[^<]*<\/h3>(?=<h[23]>|$)/g, "");
-  const title = `Kenya 2030 · ${form} · Case file ${c.num}: ${c.title}`;
+  const title = `Kenya 2030 · ${form} · Case file ${c.num}: ${c.label}`;
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.4;max-width:800px;margin:24px auto;padding:0 16px;color:#111}
 h1{font-size:18pt;color:#1f3864;margin:0 0 4px}h2{font-size:14pt;color:#fff;background:#1f3864;padding:6px 10px;margin:24px 0 8px}
@@ -551,7 +595,7 @@ h3{font-size:12pt;color:#1f3864;margin:16px 0 6px;border-bottom:1px solid #ccc}p
   if (kind === "word") {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["\ufeff", html], {type: "application/msword"}));
-    a.download = `Kenya2030_${form}_case${c.num}.doc`;
+    a.download = `Kenya2030_${form}_case${c.slug}.doc`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     toast("Downloaded a copy");
