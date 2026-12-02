@@ -102,12 +102,28 @@ let adminPw = null;
 const checkAdmin = async pw => (await sha("k2030-admin:" + pw)) === ADMIN_HASH;
 async function teamCode(id){
   const key = await crypto.subtle.importKey("raw", enc.encode(adminPw), {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
-  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode("kenya2030:" + id)));
+  const ver = +groups["v_" + id] || 0;  // goes up by 1 each time the teacher resets this team's password
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode("kenya2030:" + id + (ver ? ":" + ver : ""))));
   return [...sig.slice(0,6)].map(b => ALPHA[b % ALPHA.length]).join("");
 }
 const cleanCode = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-const codeOk = async (id, code) => { const chk = CODE_CHECKS[id] || groups["chk_" + id]; return !!chk && chk === (await sha(`k2030:${id}:${cleanCode(code)}`)).slice(0,16); };
-const canOpen = async id => adminPw ? true : codeOk(id, LS.get("code:" + id));
+const codeOk = async (id, code) => { const chk = groups["chk_" + id] || CODE_CHECKS[id]; return !!chk && chk === (await sha(`k2030:${id}:${cleanCode(code)}`)).slice(0,16); };
+// Students need their team password AND their email on each device (asked once).
+const canOpen = async id => adminPw ? true : (!!LS.get("email:" + id) && codeOk(id, LS.get("code:" + id)));
+const okEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const emKey = e => "em_" + e.toLowerCase().replace(/[^a-z0-9]/g, "_");
+const teamEmails = d => Object.keys(d).filter(k => k.startsWith("em_")).map(k => d[k]).filter(Boolean).sort();
+async function resetCode(form, c){
+  if (!confirm(`Reset the password for ${form} ${c.label}?\n\nEveryone on this team is logged out and needs the new password. Their work is kept.`)) return;
+  try {
+    const ver = (+groups["v_" + c.id] || 0) + 1;
+    await store.set(GROUPS_ID, "v_" + c.id, ver); groups["v_" + c.id] = ver;
+    const chk = (await sha(`k2030:${c.id}:${await teamCode(c.id)}`)).slice(0,16);
+    await store.set(GROUPS_ID, "chk_" + c.id, chk); groups["chk_" + c.id] = chk;
+    await store.set(c.id, "_reset", Date.now());  // logs out devices that have this log open
+    toast(`New password for ${c.label}`); route();
+  } catch(e){ console.error(e); toast("Could not reset – check your connection"); }
+}
 /* =================== EXTRA GROUPS ON ONE CASE FILE =================== */
 // Group 1 keeps the usual id (e.g. 7C_2), so existing work and passwords do not change.
 // Extra groups added in the teacher view are 7C_2_2, 7C_2_3 … Their number and password checks are kept in the "_groups" document.
@@ -140,7 +156,7 @@ async function removeGroup(form, c){
   const n = groupCount(form, c.num);
   if (n < 2) return;
   const d = await store.get(`${form}_${c.num}_${n}`).catch(() => ({}));
-  const work = Object.keys(d).some(k => k !== "_updated" && hasIn(d, k));
+  const work = Object.keys(d).some(k => !k.startsWith("_") && !k.startsWith("em_") && hasIn(d, k));
   if (!confirm(work ? `${c.title} ${n} has saved work${d.team_name ? ` (team: ${d.team_name})` : ""}. Remove the group anyway?\n\nIts work is kept, and comes back if you add ${c.title} ${n} again.` : `Remove ${c.title} ${n}?`)) return;
   try { await store.set(GROUPS_ID, `n_${form}_${c.num}`, n - 1); groups[`n_${form}_${c.num}`] = n - 1; toast(`Removed ${c.title} ${n}`); route(); }
   catch(e){ console.error(e); toast("Could not remove the group – check your connection"); }
@@ -269,7 +285,7 @@ async function workbook(form, c, tab){
     <div class="exportbar"><span>Keep a safe copy of your team’s work:</span>
       <button class="btn ghost" type="button" id="expWord">⬇ Download (Word)</button>
       <button class="btn ghost" type="button" id="expPdf">🖨 Print / Save as PDF</button>
-      ${adminPw ? `<a class="btn ghost" href="#/admin/${form}">← Teacher view: ${esc(form)}</a>` : `<button class="btn ghost" type="button" id="lockBtn">🔒 Lock case file</button>`}
+      ${adminPw ? `<a class="btn ghost" href="#/admin/${form}">← Teacher view: ${esc(form)}</a>` : `<button class="btn ghost" type="button" id="lockBtn">↩ Log out</button>`}
     </div>
     <div class="tabs" role="tablist" aria-label="Log sections">
       ${TABS.map(([id,name])=>`<button class="tab" role="tab" id="tab-${id}" aria-controls="panel" aria-selected="${id===active}" tabindex="${id===active?0:-1}" data-tab="${id}">${name}<span class="dot" data-dot="${id}"></span></button>`).join("")}
@@ -287,9 +303,15 @@ async function workbook(form, c, tab){
   if (side) sideOpen(side[0]);
   $("#expWord").onclick = () => exportWork(form, c, "word");
   $("#expPdf").onclick = () => exportWork(form, c, "pdf");
-  if ($("#lockBtn")) $("#lockBtn").onclick = () => { LS.del(`code:${c.id}`); location.hash = `#/${form}`; };
+  if ($("#lockBtn")) $("#lockBtn").onclick = () => { LS.del(`code:${c.id}`); LS.del(`email:${c.id}`); toast("Logged out"); location.hash = `#/${form}`; };
+  const resetAt = doc._reset;
   document.getElementById("tab-"+active).scrollIntoView({block:"nearest",inline:"center"});
-  unwatch = store.watch(docId, d => {
+  unwatch = store.watch(docId, async d => {
+    if (!adminPw && d._reset && d._reset !== resetAt){
+      // The teacher reset this team's password: log this device out.
+      await loadGroups(true);
+      if (!(await canOpen(c.id))){ LS.del(`code:${c.id}`); toast("Your teacher changed the team password"); return route(); }
+    }
     doc = d;
     document.querySelectorAll("[data-k]").forEach(el => { if (el !== document.activeElement) fill(el); });
     refreshDynamic(); updateDots();
@@ -523,17 +545,20 @@ function lockPage(form, c){
   document.title = `${form} · ${c.label}`; setStatus("Locked");
   app.innerHTML = `<form class="lock" id="lockForm">
     <div class="band" style="background:${COLOURS[c.num]}"><small>${esc(form)} · Case file ${c.num}</small><b>${esc(c.label)}</b></div>
-    <div class="lockbody"><h2>🔒 Enter your team password</h2>
-      <p class="help">Your teacher gave your team a 6-character password for this case file. You only need it once on this device.</p>
+    <div class="lockbody"><h2>🔒 Log in to your case file</h2>
+      <p class="help">Type your team password (from your teacher) and your school email. You only need to do this once on this device.</p>
       <input id="lockCode" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="e.g. AB3XY7" aria-label="Team password">
-      <button class="btn" type="submit">Open case file</button>
+      <input id="lockEmail" class="lockemail" type="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80" placeholder="Your school email" aria-label="Your school email" value="${esc(LS.get("lastEmail") || "")}">
+      <button class="btn" type="submit">Log in</button>
       <p class="lockmsg" id="lockMsg" role="alert"></p></div></form>`;
   $("#lockCode").focus();
   $("#lockForm").onsubmit = async e => {
     e.preventDefault();
-    const v = cleanCode($("#lockCode").value);
-    if (await codeOk(id, v)){ LS.set("code:" + id, v); route(); }
-    else { $("#lockMsg").textContent = "That password is not right. Check it with your teacher."; $("#lockCode").select(); }
+    const v = cleanCode($("#lockCode").value), em = $("#lockEmail").value.trim().toLowerCase();
+    if (!(await codeOk(id, v))){ $("#lockMsg").textContent = "That password is not right. Check it with your teacher."; $("#lockCode").select(); return; }
+    if (!okEmail(em)){ $("#lockMsg").textContent = "Type your school email, e.g. name@school.edu.hk"; $("#lockEmail").focus(); return; }
+    try { await store.set(id, emKey(em), em); } catch(err){ $("#lockMsg").textContent = "Could not log in – check your connection."; return; }
+    LS.set("code:" + id, v); LS.set("email:" + id, em); LS.set("lastEmail", em); route();
   };
 }
 
@@ -575,8 +600,8 @@ async function adminPage(sel){
   }));
   if (location.hash !== h) return;
   const actions = (c, d) => {
-    const n = groupCount(form, c.num); if (c.g !== n) return "";
-    return `<div class="admact"><button class="btn ghost" type="button" data-addg="${c.num}">＋ Add another group</button>${n > 1 ? `<button class="btn ghost" type="button" data-remg="${c.num}">Remove ${esc(c.label)}</button>` : ""}</div>`;
+    const n = groupCount(form, c.num), last = c.g === n;
+    return `<div class="admact"><button class="btn ghost" type="button" data-reset="${c.slug}">↻ Reset password</button>${last ? `<button class="btn ghost" type="button" data-addg="${c.num}">＋ Add another group</button>${n > 1 ? `<button class="btn ghost" type="button" data-remg="${c.num}">Remove ${esc(c.label)}</button>` : ""}` : ""}</div>`;
   };
   $("#admCases").innerHTML = rows.map(({c, code, d, p}) => `
     <div class="casecard admcard"><a class="admlink" href="#/${form}/${c.slug}">
@@ -584,6 +609,7 @@ async function adminPage(sel){
       <div class="body">
         <div class="code"><small>Team password</small><strong>${code}</strong></div>
         <div class="meta"><b>Team:</b> ${esc(shortName(d.team_name) || "Not started")}</div>
+        <div class="meta admemails"><b>Students:</b> ${teamEmails(d).length ? teamEmails(d).map(esc).join(", ") : "No one has logged in yet"}</div>
         <div class="meta"><b>Tabs done:</b> ${p.tabs}/5 · <b>Steps signed off:</b> ${p.signed}/6</div>
         <div class="bar" aria-hidden="true"><i style="width:${Math.round(p.tabs/5*100)}%"></i></div>
         <div class="meta">${p.when ? "Last saved " + esc(p.when) : (d.team_name || p.tabs ? "" : "No work saved yet")}</div>
@@ -591,6 +617,7 @@ async function adminPage(sel){
   const byNum = n => DATA.cases.find(x => x.num === n);
   document.querySelectorAll("[data-addg]").forEach(b => b.onclick = () => { b.disabled = true; addGroup(form, byNum(b.dataset.addg)); });
   document.querySelectorAll("[data-remg]").forEach(b => b.onclick = () => removeGroup(form, byNum(b.dataset.remg)));
+  document.querySelectorAll("[data-reset]").forEach(b => b.onclick = () => { const r = rows.find(x => x.c.slug === b.dataset.reset); if (r) resetCode(form, r.c); });
   setStatus(baseStatus());
 }
 
