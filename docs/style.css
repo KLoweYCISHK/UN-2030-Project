@@ -193,6 +193,8 @@ body.side-open .sidetabs{right:min(720px,94vw);z-index:60}
 .lockbody .help{margin:0}
 .lockbody input{font-size:24px;letter-spacing:.2em;text-transform:uppercase;text-align:center;padding:12px;border:2px solid var(--line);border-radius:10px;font-family:inherit}
 .lockbody input[type=password]{letter-spacing:normal;text-transform:none;font-size:18px}
+.lockbody input.lockemail{letter-spacing:normal;text-transform:none;font-size:18px}
+.admemails{overflow-wrap:anywhere}
 .lockbody input:focus{border-color:var(--navy);outline:none}
 .lockmsg{margin:0;color:#b3261e;font-weight:600;min-height:1.2em}
 .admhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
