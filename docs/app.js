@@ -281,7 +281,7 @@ async function workbook(form, c, tab){
     <div class="exportbar"><span>Keep a safe copy of your team’s work:</span>
       <button class="btn ghost" type="button" id="expWord">⬇ Download (Word)</button>
       <button class="btn ghost" type="button" id="expPdf">🖨 Print / Save as PDF</button>
-      ${adminPw ? `<a class="btn ghost" href="#/admin/${form}">← Teacher view: ${esc(form)}</a>` : `<button class="btn ghost" type="button" id="lockBtn">↩ Log out</button>`}
+      ${adminPw ? `<a class="btn ghost" href="#/admin/${form}">← Teacher view: ${esc(form)}</a>` : ""}
     </div>
     <div class="tabs" role="tablist" aria-label="Log sections">
       ${TABS.map(([id,name])=>`<button class="tab" role="tab" id="tab-${id}" aria-controls="panel" aria-selected="${id===active}" tabindex="${id===active?0:-1}" data-tab="${id}">${name}<span class="dot" data-dot="${id}"></span></button>`).join("")}
