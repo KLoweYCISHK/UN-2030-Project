@@ -108,11 +108,7 @@ async function teamCode(id){
 }
 const cleanCode = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const codeOk = async (id, code) => { const chk = groups["chk_" + id] || CODE_CHECKS[id]; return !!chk && chk === (await sha(`k2030:${id}:${cleanCode(code)}`)).slice(0,16); };
-// Students need their team password AND their email on each device (asked once).
-const canOpen = async id => adminPw ? true : (!!LS.get("email:" + id) && codeOk(id, LS.get("code:" + id)));
-const okEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
-const emKey = e => "em_" + e.toLowerCase().replace(/[^a-z0-9]/g, "_");
-const teamEmails = d => Object.keys(d).filter(k => k.startsWith("em_")).map(k => d[k]).filter(Boolean).sort();
+const canOpen = async id => adminPw ? true : codeOk(id, LS.get("code:" + id));
 async function resetCode(form, c){
   if (!confirm(`Reset the password for ${form} ${c.label}?\n\nEveryone on this team is logged out and needs the new password. Their work is kept.`)) return;
   try {
@@ -303,7 +299,7 @@ async function workbook(form, c, tab){
   if (side) sideOpen(side[0]);
   $("#expWord").onclick = () => exportWork(form, c, "word");
   $("#expPdf").onclick = () => exportWork(form, c, "pdf");
-  if ($("#lockBtn")) $("#lockBtn").onclick = () => { LS.del(`code:${c.id}`); LS.del(`email:${c.id}`); toast("Logged out"); location.hash = `#/${form}`; };
+  if ($("#lockBtn")) $("#lockBtn").onclick = () => { LS.del(`code:${c.id}`); toast("Logged out"); location.hash = `#/${form}`; };
   const resetAt = doc._reset;
   document.getElementById("tab-"+active).scrollIntoView({block:"nearest",inline:"center"});
   unwatch = store.watch(docId, async d => {
@@ -546,19 +542,16 @@ function lockPage(form, c){
   app.innerHTML = `<form class="lock" id="lockForm">
     <div class="band" style="background:${COLOURS[c.num]}"><small>${esc(form)} · Case file ${c.num}</small><b>${esc(c.label)}</b></div>
     <div class="lockbody"><h2>🔒 Log in to your case file</h2>
-      <p class="help">Type your team password (from your teacher) and your school email. You only need to do this once on this device.</p>
+      <p class="help">Type your team password (from your teacher). You only need to do this once on this device.</p>
       <input id="lockCode" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="e.g. AB3XY7" aria-label="Team password">
-      <input id="lockEmail" class="lockemail" type="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80" placeholder="Your school email" aria-label="Your school email" value="${esc(LS.get("lastEmail") || "")}">
       <button class="btn" type="submit">Log in</button>
       <p class="lockmsg" id="lockMsg" role="alert"></p></div></form>`;
   $("#lockCode").focus();
   $("#lockForm").onsubmit = async e => {
     e.preventDefault();
-    const v = cleanCode($("#lockCode").value), em = $("#lockEmail").value.trim().toLowerCase();
-    if (!(await codeOk(id, v))){ $("#lockMsg").textContent = "That password is not right. Check it with your teacher."; $("#lockCode").select(); return; }
-    if (!okEmail(em)){ $("#lockMsg").textContent = "Type your school email, e.g. name@school.edu.hk"; $("#lockEmail").focus(); return; }
-    try { await store.set(id, emKey(em), em); } catch(err){ $("#lockMsg").textContent = "Could not log in – check your connection."; return; }
-    LS.set("code:" + id, v); LS.set("email:" + id, em); LS.set("lastEmail", em); route();
+    const v = cleanCode($("#lockCode").value);
+    if (await codeOk(id, v)){ LS.set("code:" + id, v); route(); }
+    else { $("#lockMsg").textContent = "That password is not right. Check it with your teacher."; $("#lockCode").select(); }
   };
 }
 
@@ -609,7 +602,6 @@ async function adminPage(sel){
       <div class="body">
         <div class="code"><small>Team password</small><strong>${code}</strong></div>
         <div class="meta"><b>Team:</b> ${esc(shortName(d.team_name) || "Not started")}</div>
-        <div class="meta admemails"><b>Students:</b> ${teamEmails(d).length ? teamEmails(d).map(esc).join(", ") : "No one has logged in yet"}</div>
         <div class="meta"><b>Tabs done:</b> ${p.tabs}/5 · <b>Steps signed off:</b> ${p.signed}/6</div>
         <div class="bar" aria-hidden="true"><i style="width:${Math.round(p.tabs/5*100)}%"></i></div>
         <div class="meta">${p.when ? "Last saved " + esc(p.when) : (d.team_name || p.tabs ? "" : "No work saved yet")}</div>
