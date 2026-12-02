@@ -319,7 +319,7 @@ function renderPanel(tab, c, form, htmlOnly, target){
   const V = {
   mission: () => `
     <h3>Our team</h3><p class="intro">Fill this in first. Everyone helps with every step.</p>
-    ${tx("team_name","Team name","e.g. The Lake Victoria Taskforce")}
+    ${tx("team_name","Team name","e.g. The Lake Victoria Taskforce","Up to 40 characters").replace("<input ","<input maxlength=\"40\" ")}
     <div class="sec" style="margin-top:16px"><h4>Roles</h4>
       <table class="t"><thead><tr><th>Role</th><th>What you do</th><th style="width:34%">Name</th></tr></thead><tbody>
       ${ROLES.map((r,i)=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td><input type="text" aria-label="${r[0]} name" data-k="role_${i}" placeholder="Name"></td></tr>`).join("")}
@@ -473,7 +473,7 @@ function refreshDynamic(){
   document.querySelectorAll("[data-radio]").forEach(r=>{ r.checked = doc[r.dataset.radio] === r.value; });
   const ml = $("#mission_line");
   if (ml){ const c = currentCase(); ml.innerHTML = `“Our mission is to improve Kenya’s <b>${esc(c.ind.split(" (")[0].toLowerCase())}</b> from <b>${esc(doc.m_from||"___")}</b> to <b>${esc(doc.m_to||"___")}</b> by 2030, to help achieve <b>${esc(doc.m_sdg||"SDG ___")}</b>.”`; }
-  const tl = $("#teamline"); if (tl) tl.textContent = doc.team_name ? "Team: " + doc.team_name : "";
+  const tl = $("#teamline"); if (tl) tl.textContent = doc.team_name ? "Team: " + shortName(doc.team_name) : "";
   document.querySelectorAll("[data-signwrap]").forEach(w=>{
     const s = w.dataset.signwrap, v = doc["sign_"+s];
     if (v){ w.innerHTML = `<span class="signed">✓ Signed off by teacher (${esc(v)})</span> <button class="btn ghost" type="button" data-unsign="${s}">Undo</button>`; }
@@ -490,6 +490,7 @@ function refreshDynamic(){
     $("#ub_"+s).onclick = ()=>{ if ($("#ucode_"+s).value.trim()===TEACHER_CODE){ save("sign_"+s, "", true); w.innerHTML=""; refreshDynamic(); } else toast("That code is not right"); };
   });
 }
+const shortName = t => { t = String(t || "").trim(); return t.length > 40 ? t.slice(0, 40) + "…" : t; };
 function currentCase(){ const n = (location.hash.split("/")[2] || "").split("-")[0]; return DATA.cases.find(x=>x.num===n); }
 const hasIn = (d, ...keys) => keys.some(k => { const v = d[k]; return v !== undefined && v !== "" && v !== false; });
 const has = (...keys) => hasIn(doc, ...keys);
@@ -582,7 +583,7 @@ async function adminPage(sel){
       <div class="band" style="background:${COLOURS[c.num]}"><small>${form} · Case file ${c.num}</small><b>${esc(c.label)}</b></div>
       <div class="body">
         <div class="code"><small>Team password</small><strong>${code}</strong></div>
-        <div class="meta"><b>Team:</b> ${esc(d.team_name || "Not started")}</div>
+        <div class="meta"><b>Team:</b> ${esc(shortName(d.team_name) || "Not started")}</div>
         <div class="meta"><b>Tabs done:</b> ${p.tabs}/5 · <b>Steps signed off:</b> ${p.signed}/6</div>
         <div class="bar" aria-hidden="true"><i style="width:${Math.round(p.tabs/5*100)}%"></i></div>
         <div class="meta">${p.when ? "Last saved " + esc(p.when) : (d.team_name || p.tabs ? "" : "No work saved yet")}</div>
