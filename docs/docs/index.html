@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kenya 2030 Team Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261201d">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img class="unlogo" src="img/1795746088187_image.png" alt="United Nations emblem">
+  <h1>Kenya 2030: Close the Gap</h1>
+  <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+  <a class="adminlink" id="adminLink" href="#/admin">Teacher login</a>
+  <span class="status" id="status" aria-live="polite">Ready</span>
+</div></header>
+<main class="wrap" id="app"></main>
+<div class="sidetabs">
+  <div id="groupTabs" class="sidetabs-group" hidden>
+    <button class="sdgtab grouptab" data-side="checklist" aria-expanded="false" aria-controls="groupPanel">Checklist<span class="dot" data-dot="checklist"></span></button>
+    <button class="sdgtab grouptab" data-side="marks" aria-expanded="false" aria-controls="groupPanel">Mark scheme</button>
+  </div>
+  <button class="sdgtab" id="sdgTab" aria-expanded="false" aria-controls="sdgPanel">View the SDGs</button>
+</div>
+<aside class="sdgpanel" id="groupPanel" aria-hidden="true" aria-labelledby="groupTitle">
+  <div class="sdghead"><h2 id="groupTitle"></h2><button id="groupClose" aria-label="Close">✕</button></div>
+  <div id="groupBody" class="groupbody"></div>
+</aside>
+<aside class="sdgpanel" id="sdgPanel" aria-hidden="true" aria-label="Sustainable Development Goals">
+  <div class="sdghead"><h2>The 17 Sustainable Development Goals</h2><button id="sdgClose" aria-label="Close">✕</button></div>
+  <img src="img/SDGS.webp" alt="The 17 UN Sustainable Development Goals: 1 No poverty, 2 Zero hunger, 3 Good health and well-being, 4 Quality education, 5 Gender equality, 6 Clean water and sanitation, 7 Affordable and clean energy, 8 Decent work and economic growth, 9 Industry, innovation and infrastructure, 10 Reduced inequalities, 11 Sustainable cities and communities, 12 Responsible consumption and production, 13 Climate action, 14 Life below water, 15 Life on land, 16 Peace, justice and strong institutions, 17 Partnerships for the goals">
+</aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module" src="app.js?v=20261202a"></script>
+</body>
+</html>
