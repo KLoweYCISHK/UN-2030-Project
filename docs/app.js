@@ -22,7 +22,7 @@ const FORMATS = [["Written proposal","A 1–2 page report to the UN, with headin
 const RULES = ["3 minutes, then 2 minutes of questions from the panel","Every member speaks","Write a script and practise it, but at the Summit your script cannot be in your hand","Maximum 6 slides (including a title slide)","Maximum 20 words on each slide: key words only, no sentences","Every slide has an image, map or graph","Speak to the audience, not to the board"];
 const SLIDES = [
   ["Title","15 s","Team name, indicator, place","Map of Kenya","We are … and we want to improve Kenya’s …"],
-  ["Our indicator and why","35 s","Kenya vs HK figures, physical + human causes","Graph or photo","In Kenya it is … but in Hong Kong it is … This is because …"],
+  ["Our indicator and why","35 s","Kenya vs 3 countries’ figures, physical + human causes","Graph or photo","In Kenya it is … but in … it is …, in … it is … and in … it is … This is because …"],
   ["The SDGs","25 s","SDG numbers + icons","SDG icons","This holds back SDG … because …"],
   ["Strategies we judged","40 s","3 strategies, + and −","Table or icons","We looked at … It helps … but …"],
   ["Our plan","45 s","What, where, who, who pays","Map or diagram","Our plan is … It is the best because …"],
@@ -346,7 +346,14 @@ function renderPanel(tab, c, form, htmlOnly, target){
   indicator: () => `
     <h3>Steps 1–2: Why is Kenya behind?</h3><p class="intro">Explain why your indicator is so different in Kenya and Hong Kong, then link it to the SDGs.</p>
     <div class="sec"><h4>Step 1: Understand your indicator</h4>
-      ${ta("s1_compare","Compare Kenya and Hong Kong","Kenya’s "+c.ind.split(" (")[0].toLowerCase()+" is "+c.k+", but Hong Kong’s is "+c.hk+". This means …","Use the numbers. How big is the gap?")}
+      <p class="label" style="margin:0 0 6px">Compare Kenya with 3 other countries</p>
+      <p class="help" style="margin:0 0 8px">Find the same indicator for 3 other countries. Choose a mix, e.g. a neighbour in Africa, a country in Asia, and a richer country. Try Our World in Data or the World Bank.</p>
+      <table class="t" style="margin-bottom:14px"><thead><tr><th style="width:28%">Country</th><th style="width:24%">${esc(c.ind.split(" (")[0])}</th><th>Year and source</th></tr></thead><tbody>
+        <tr style="background:#fff2cc"><td><b>Kenya</b></td><td class="big">${esc(c.k)}</td><td class="help">Case file</td></tr>
+        <tr style="background:#e2efda"><td><b>Hong Kong</b> <span class="help">(for reference)</span></td><td class="big">${esc(c.hk)}</td><td class="help">Case file</td></tr>
+        ${[1,2,3].map(n=>`<tr><td><input type="text" aria-label="Country ${n}" data-k="s1_c${n}_name" placeholder="Country ${n}"></td><td><input type="text" aria-label="Country ${n} figure" data-k="s1_c${n}_fig" placeholder="Figure"></td><td><input type="text" aria-label="Country ${n} year and source" data-k="s1_c${n}_src" placeholder="e.g. 2023, Our World in Data"></td></tr>`).join("")}
+      </tbody></table>
+      ${ta("s1_compare","What does the comparison show?","Kenya’s "+c.ind.split(" (")[0].toLowerCase()+" is "+c.k+". In … it is …, in … it is … and in … it is … This means Kenya is …","Use the numbers. How big is the gap? Which country is closest to Kenya, and which is furthest away?",4)}
       <div class="grid2">
         <div>${ta("s1_phys","Physical causes in "+c.focus.replace(/^The /,"the "),"One physical cause is … This leads to … So …","Nature: drought, floods, disease, climate …",5)}</div>
         <div>${ta("s1_human","Human causes in "+c.focus.replace(/^The /,"the "),"One human cause is … This leads to … So …","People’s actions: roads, money, corruption, jobs …",5)}</div>
