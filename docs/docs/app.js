@@ -72,7 +72,7 @@ const app = $("#app"), statusEl = $("#status");
 let doc = {}, docId = null, unwatch = () => {}, timers = {}, groupCtx = null;
 const groupTabs = $("#groupTabs"), groupPanel = $("#groupPanel"), sdgBtn = $("#sdgTab"), sdgPanel = $("#sdgPanel");
 function setStatus(t){ statusEl.textContent = t; }
-function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("on"); setTimeout(()=>el.classList.remove("on"), 1800); }
+function toast(t, ms=1800){ const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.remove("on"), ms); }
 const baseStatus = () => store.online ? "Saved online" : "Saved on this device";
 
 function save(key, value, now=false){
@@ -102,12 +102,24 @@ let adminPw = null;
 const checkAdmin = async pw => (await sha("k2030-admin:" + pw)) === ADMIN_HASH;
 async function teamCode(id){
   const key = await crypto.subtle.importKey("raw", enc.encode(adminPw), {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
-  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode("kenya2030:" + id)));
+  const ver = +groups["v_" + id] || 0;  // goes up by 1 each time the teacher resets this team's password
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode("kenya2030:" + id + (ver ? ":" + ver : ""))));
   return [...sig.slice(0,6)].map(b => ALPHA[b % ALPHA.length]).join("");
 }
 const cleanCode = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-const codeOk = async (id, code) => { const chk = CODE_CHECKS[id] || groups["chk_" + id]; return !!chk && chk === (await sha(`k2030:${id}:${cleanCode(code)}`)).slice(0,16); };
+const codeOk = async (id, code) => { const chk = groups["chk_" + id] || CODE_CHECKS[id]; return !!chk && chk === (await sha(`k2030:${id}:${cleanCode(code)}`)).slice(0,16); };
 const canOpen = async id => adminPw ? true : codeOk(id, LS.get("code:" + id));
+async function resetCode(form, c){
+  if (!confirm(`Reset the password for ${form} ${c.label}?\n\nEveryone on this team is logged out and needs the new password. Their work is kept.`)) return;
+  try {
+    const ver = (+groups["v_" + c.id] || 0) + 1;
+    await store.set(GROUPS_ID, "v_" + c.id, ver); groups["v_" + c.id] = ver;
+    const chk = (await sha(`k2030:${c.id}:${await teamCode(c.id)}`)).slice(0,16);
+    await store.set(GROUPS_ID, "chk_" + c.id, chk); groups["chk_" + c.id] = chk;
+    await store.set(c.id, "_reset", Date.now());  // logs out devices that have this log open
+    toast(`New password for ${c.label}`); route();
+  } catch(e){ console.error(e); toast("Could not reset – check your connection"); }
+}
 /* =================== EXTRA GROUPS ON ONE CASE FILE =================== */
 // Group 1 keeps the usual id (e.g. 7C_2), so existing work and passwords do not change.
 // Extra groups added in the teacher view are 7C_2_2, 7C_2_3 … Their number and password checks are kept in the "_groups" document.
@@ -140,7 +152,7 @@ async function removeGroup(form, c){
   const n = groupCount(form, c.num);
   if (n < 2) return;
   const d = await store.get(`${form}_${c.num}_${n}`).catch(() => ({}));
-  const work = Object.keys(d).some(k => k !== "_updated" && hasIn(d, k));
+  const work = Object.keys(d).some(k => !k.startsWith("_") && !k.startsWith("em_") && hasIn(d, k));
   if (!confirm(work ? `${c.title} ${n} has saved work${d.team_name ? ` (team: ${d.team_name})` : ""}. Remove the group anyway?\n\nIts work is kept, and comes back if you add ${c.title} ${n} again.` : `Remove ${c.title} ${n}?`)) return;
   try { await store.set(GROUPS_ID, `n_${form}_${c.num}`, n - 1); groups[`n_${form}_${c.num}`] = n - 1; toast(`Removed ${c.title} ${n}`); route(); }
   catch(e){ console.error(e); toast("Could not remove the group – check your connection"); }
@@ -247,7 +259,9 @@ function formPage(form){
 const TABS = [
   ["mission","Our team"],["case","Case file"],["indicator","Steps 1–2: Why?"],["research","Step 3: Strategies"],
   ["plan","Steps 4–5: Our plan"],["pitch","Step 6: Pitch"],["words","Key words"]];
-const SIDE = [["checklist","Checklist"],["marks","Mark scheme"]];
+const SIDE = [["checklist","Checklist"],["marks","Mark scheme"],["comments","Teacher comments"]];
+// Sections the teacher can comment on. Saved as tc_<id> (text) and tc_<id>_at (time) in the team's document.
+const CT = [["general","Whole project"],["mission","Our team"],["indicator","Steps 1–2: Why?"],["research","Step 3: Strategies"],["plan","Steps 4–5: Our plan"],["pitch","Step 6: Pitch"],["checklist","Checklist"]];
 
 async function workbook(form, c, tab){
   docId = c.id;
@@ -269,10 +283,10 @@ async function workbook(form, c, tab){
     <div class="exportbar"><span>Keep a safe copy of your team’s work:</span>
       <button class="btn ghost" type="button" id="expWord">⬇ Download (Word)</button>
       <button class="btn ghost" type="button" id="expPdf">🖨 Print / Save as PDF</button>
-      ${adminPw ? `<a class="btn ghost" href="#/admin/${form}">← Teacher view: ${esc(form)}</a>` : `<button class="btn ghost" type="button" id="lockBtn">🔒 Lock case file</button>`}
+      ${adminPw ? `<a class="btn ghost" href="#/admin/${form}">← Teacher view: ${esc(form)}</a>` : ""}
     </div>
     <div class="tabs" role="tablist" aria-label="Log sections">
-      ${TABS.map(([id,name])=>`<button class="tab" role="tab" id="tab-${id}" aria-controls="panel" aria-selected="${id===active}" tabindex="${id===active?0:-1}" data-tab="${id}">${name}<span class="dot" data-dot="${id}"></span></button>`).join("")}
+      ${TABS.map(([id,name])=>`<button class="tab" role="tab" id="tab-${id}" aria-controls="panel" aria-selected="${id===active}" tabindex="${id===active?0:-1}" data-tab="${id}">${name}<span class="dot" data-dot="${id}"></span><span class="cbell" data-cbell="${id}" hidden title="New teacher comment">💬</span></button>`).join("")}
     </div>
     <section class="panel" id="panel" role="tabpanel" aria-labelledby="tab-${active}"></section>`;
   document.querySelectorAll(".tab").forEach(b=>{
@@ -287,12 +301,20 @@ async function workbook(form, c, tab){
   if (side) sideOpen(side[0]);
   $("#expWord").onclick = () => exportWork(form, c, "word");
   $("#expPdf").onclick = () => exportWork(form, c, "pdf");
-  if ($("#lockBtn")) $("#lockBtn").onclick = () => { LS.del(`code:${c.id}`); location.hash = `#/${form}`; };
+  if ($("#lockBtn")) $("#lockBtn").onclick = () => { LS.del(`code:${c.id}`); toast("Logged out"); location.hash = `#/${form}`; };
+  const resetAt = doc._reset;
   document.getElementById("tab-"+active).scrollIntoView({block:"nearest",inline:"center"});
-  unwatch = store.watch(docId, d => {
+  unwatch = store.watch(docId, async d => {
+    if (!adminPw && d._reset && d._reset !== resetAt){
+      // The teacher reset this team's password: log this device out.
+      await loadGroups(true);
+      if (!(await canOpen(c.id))){ LS.del(`code:${c.id}`); toast("Your teacher changed the team password"); return route(); }
+    }
     doc = d;
     document.querySelectorAll("[data-k]").forEach(el => { if (el !== document.activeElement) fill(el); });
     refreshDynamic(); updateDots();
+    // Students reading Teacher comments see a new comment straight away.
+    if (!adminPw && groupPanel.dataset.open === "comments") renderPanel("comments", c, form, false, $("#groupBody"));
   });
 }
 
@@ -319,7 +341,7 @@ function renderPanel(tab, c, form, htmlOnly, target){
   const V = {
   mission: () => `
     <h3>Our team</h3><p class="intro">Fill this in first. Everyone helps with every step.</p>
-    ${tx("team_name","Team name","e.g. The Lake Victoria Taskforce")}
+    ${tx("team_name","Team name","e.g. The Lake Victoria Taskforce","Up to 40 characters").replace("<input ","<input maxlength=\"40\" ")}
     <div class="sec" style="margin-top:16px"><h4>Roles</h4>
       <table class="t"><thead><tr><th>Role</th><th>What you do</th><th style="width:34%">Name</th></tr></thead><tbody>
       ${ROLES.map((r,i)=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td><input type="text" aria-label="${r[0]} name" data-k="role_${i}" placeholder="Name"></td></tr>`).join("")}
@@ -436,13 +458,29 @@ function renderPanel(tab, c, form, htmlOnly, target){
     <div class="box b-hint"><ul><li>Everyone in the team gets the team mark for A, B and C.</li><li>D can be marked for each person, as you speak.</li><li>If you read from a script, notes or slides full of words, you cannot reach 7–8 for D.</li><li>Spelling and grammar do not lose marks if your meaning is clear.</li></ul></div>
     ${MS.map(m=>`<div class="sec"><h4>${m[0]} <span class="help" style="display:inline">(${m[1]})</span></h4><table class="t ms"><tbody>
       ${m[2].map((b,i)=>`<tr style="background:${BANDFILL[i]}"><td>${["7–8","5–6","3–4","1–2"][i]}</td><td>${b}</td></tr>`).join("")}</tbody></table></div>`).join("")}${nextPrev()}`,
+  comments: () => {
+    if (adminPw) return `<p class="intro">Write a comment for any section. The team gets an alert and sees it here. Delete the text to remove a comment.</p>
+      ${CT.map(([id,name]) => `<div class="tcard"><label class="f" for="tcs_${id}">${esc(name)}${doc["tc_"+id] ? `<span class="help">Last changed ${esc(when(doc["tc_"+id+"_at"]))}</span>` : ""}</label><textarea id="tcs_${id}" data-k="tc_${id}" rows="3" placeholder="Comment for this section…"></textarea></div>`).join("")}`;
+    const list = CT.filter(([id]) => String(doc["tc_"+id] || "").trim());
+    if (!list.length) return `<p class="intro">No comments yet. When your teacher comments on your work, you will get an alert and the comments will appear here.</p>`;
+    const fresh = unseenComments();
+    return `<p class="intro">Read each comment, then improve that section of your log.</p>` + list.map(([id,name]) => `
+      <div class="tcard${fresh.includes(id) ? " new" : ""}"><div class="tchead"><b>${esc(name)}</b>${fresh.includes(id) ? `<span class="tnew">New</span>` : ""}<span class="help">${esc(when(doc["tc_"+id+"_at"]))}</span></div>
+        <p>${esc(doc["tc_"+id]).replace(/\n/g,"<br>")}</p>
+        ${id !== "general" ? `<a class="btn ghost" href="#/${form}/${c.slug}/${id}">Go to ${esc(name)} →</a>` : ""}</div>`).join("");
+  },
   words: () => `
     <h3>Key words</h3><p class="intro">Use these words in your log and your pitch.</p>
     <div class="gl">${GLOSSARY.map(g=>`<div><b>${g[0]}</b> ${g[1]}<br><span class="help">${g[2]}</span></div>`).join("")}</div>${nextPrev()}`
   };
   if (htmlOnly) return V[tab]();
-  P.innerHTML = V[tab]();
+  // Teacher: comment box at the top of each section. Students: a note when that section has a comment.
+  const inline = !target && CT.some(t => t[0] === tab) ? (adminPw
+    ? `<div class="tcbox"><label class="f" for="tci_${tab}">✎ Teacher comment on this section<span class="help">The team gets an alert and sees it under Teacher comments.</span></label><textarea id="tci_${tab}" data-k="tc_${tab}" rows="2" placeholder="Comment for this section…"></textarea></div>`
+    : `<div data-cnote="${tab}"></div>`) : "";
+  P.innerHTML = inline + V[tab]();
   wire(P);
+  if (tab === "comments" && !adminPw){ markSeen(); }
 }
 
 /* =================== WIRING =================== */
@@ -460,7 +498,7 @@ function wire(root){
   root.querySelectorAll("[data-k]").forEach(el=>{
     fill(el);
     if (el.type === "checkbox") el.addEventListener("change", ()=>{ save(el.dataset.k, el.checked, true); refreshDynamic(); });
-    else el.addEventListener("input", ()=>{ save(el.dataset.k, el.value); if (el.dataset.wc) wordCount(el); refreshDynamic(); });
+    else el.addEventListener("input", ()=>{ save(el.dataset.k, el.value); if (/^tc_[a-z]+$/.test(el.dataset.k)) save(el.dataset.k + "_at", Date.now()); if (el.dataset.wc) wordCount(el); refreshDynamic(); });
   });
   root.querySelectorAll("[data-rate]").forEach(g=>{
     g.querySelectorAll("button").forEach(b=> b.onclick = ()=>{ save(g.dataset.rate, +b.dataset.v, true); refreshDynamic(); });
@@ -473,7 +511,7 @@ function refreshDynamic(){
   document.querySelectorAll("[data-radio]").forEach(r=>{ r.checked = doc[r.dataset.radio] === r.value; });
   const ml = $("#mission_line");
   if (ml){ const c = currentCase(); ml.innerHTML = `“Our mission is to improve Kenya’s <b>${esc(c.ind.split(" (")[0].toLowerCase())}</b> from <b>${esc(doc.m_from||"___")}</b> to <b>${esc(doc.m_to||"___")}</b> by 2030, to help achieve <b>${esc(doc.m_sdg||"SDG ___")}</b>.”`; }
-  const tl = $("#teamline"); if (tl) tl.textContent = doc.team_name ? "Team: " + doc.team_name : "";
+  const tl = $("#teamline"); if (tl) tl.textContent = doc.team_name ? "Team: " + shortName(doc.team_name) : "";
   document.querySelectorAll("[data-signwrap]").forEach(w=>{
     const s = w.dataset.signwrap, v = doc["sign_"+s];
     if (v){ w.innerHTML = `<span class="signed">✓ Signed off by teacher (${esc(v)})</span> <button class="btn ghost" type="button" data-unsign="${s}">Undo</button>`; }
@@ -490,6 +528,7 @@ function refreshDynamic(){
     $("#ub_"+s).onclick = ()=>{ if ($("#ucode_"+s).value.trim()===TEACHER_CODE){ save("sign_"+s, "", true); w.innerHTML=""; refreshDynamic(); } else toast("That code is not right"); };
   });
 }
+const shortName = t => { t = String(t || "").trim(); return t.length > 40 ? t.slice(0, 40) + "…" : t; };
 function currentCase(){ const n = (location.hash.split("/")[2] || "").split("-")[0]; return DATA.cases.find(x=>x.num===n); }
 const hasIn = (d, ...keys) => keys.some(k => { const v = d[k]; return v !== undefined && v !== "" && v !== false; });
 const has = (...keys) => hasIn(doc, ...keys);
@@ -504,7 +543,45 @@ function progress(d){
   return { tabs: Object.values(DONE).filter(f=>f(d)).length, signed: STEPS.filter(s=>hasIn(d,"sign_"+s[0])).length,
     when: t ? t.toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "" };
 }
+/* =================== TEACHER COMMENTS =================== */
+const when = t => t ? new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "";
+const seenKey = id => `seen:${docId}:${id}`;
+function unseenComments(){
+  if (adminPw || !docId) return [];
+  return CT.map(t => t[0]).filter(id => String(doc["tc_"+id] || "").trim() && (+doc["tc_"+id+"_at"] || 0) > (+LS.get(seenKey(id)) || 0));
+}
+function markSeen(){ CT.forEach(([id]) => { if (doc["tc_"+id+"_at"]) LS.set(seenKey(id), doc["tc_"+id+"_at"]); }); updateComments(); }
+const alerted = new Set();
+function chime(){
+  try {
+    const a = chime.ctx || (chime.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    [880, 1175].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; o.connect(g); g.connect(a.destination);
+      const t = a.currentTime + i * .18; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .16); o.start(t); o.stop(t + .17); });
+  } catch(e){}
+}
+function updateComments(){
+  if (!groupCtx) return;
+  if (groupPanel.dataset.open === "comments" && !adminPw){
+    // Panel is open: anything new is being read now.
+    CT.forEach(([id]) => { if (doc["tc_"+id+"_at"]) LS.set(seenKey(id), doc["tc_"+id+"_at"]); });
+  }
+  const fresh = unseenComments();
+  const btn = $("#commentTab"), badge = $("[data-cbadge]");
+  btn.classList.toggle("alert", fresh.length > 0);
+  badge.hidden = !fresh.length; badge.textContent = fresh.length;
+  btn.setAttribute("aria-label", fresh.length ? `Teacher comments: ${fresh.length} new` : "Teacher comments");
+  document.querySelectorAll("[data-cbell]").forEach(b => { b.hidden = !fresh.includes(b.dataset.cbell); });
+  document.querySelectorAll("[data-cnote]").forEach(n => {
+    const id = n.dataset.cnote, has = String(doc["tc_"+id] || "").trim();
+    n.innerHTML = has ? `<div class="cnote${fresh.includes(id) ? " new" : ""}"><span>💬 ${fresh.includes(id) ? "<b>New:</b> your" : "Your"} teacher has commented on this section.</span><button class="btn" type="button" data-opencomments>Read comment</button></div>` : "";
+  });
+  document.querySelectorAll("[data-opencomments]").forEach(b => b.onclick = () => sideOpen("comments"));
+  const news = fresh.map(id => `${docId}:${id}:${doc["tc_"+id+"_at"]}`).filter(k => !alerted.has(k));
+  if (news.length){ news.forEach(k => alerted.add(k)); chime(); toast("💬 Your teacher has left a new comment. Open Teacher comments to read it.", 5000); }
+}
+
 function updateDots(){
+  updateComments();
   const tests = { ...Object.fromEntries(Object.entries(DONE).map(([k,f])=>[k,()=>f(doc)])),
     case: () => true, checklist: () => STEPS.every(s=>has("sign_"+s[0])), marks: () => true, words: () => true };
   document.querySelectorAll("[data-dot]").forEach(d=>{
@@ -522,10 +599,10 @@ function lockPage(form, c){
   document.title = `${form} · ${c.label}`; setStatus("Locked");
   app.innerHTML = `<form class="lock" id="lockForm">
     <div class="band" style="background:${COLOURS[c.num]}"><small>${esc(form)} · Case file ${c.num}</small><b>${esc(c.label)}</b></div>
-    <div class="lockbody"><h2>🔒 Enter your team password</h2>
-      <p class="help">Your teacher gave your team a 6-character password for this case file. You only need it once on this device.</p>
+    <div class="lockbody"><h2>🔒 Log in to your case file</h2>
+      <p class="help">Type your team password (from your teacher). You only need to do this once on this device.</p>
       <input id="lockCode" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="e.g. AB3XY7" aria-label="Team password">
-      <button class="btn" type="submit">Open case file</button>
+      <button class="btn" type="submit">Log in</button>
       <p class="lockmsg" id="lockMsg" role="alert"></p></div></form>`;
   $("#lockCode").focus();
   $("#lockForm").onsubmit = async e => {
@@ -574,15 +651,15 @@ async function adminPage(sel){
   }));
   if (location.hash !== h) return;
   const actions = (c, d) => {
-    const n = groupCount(form, c.num); if (c.g !== n) return "";
-    return `<div class="admact"><button class="btn ghost" type="button" data-addg="${c.num}">＋ Add another group</button>${n > 1 ? `<button class="btn ghost" type="button" data-remg="${c.num}">Remove ${esc(c.label)}</button>` : ""}</div>`;
+    const n = groupCount(form, c.num), last = c.g === n;
+    return `<div class="admact"><button class="btn ghost" type="button" data-reset="${c.slug}">↻ Reset password</button>${last ? `<button class="btn ghost" type="button" data-addg="${c.num}">＋ Add another group</button>${n > 1 ? `<button class="btn ghost" type="button" data-remg="${c.num}">Remove ${esc(c.label)}</button>` : ""}` : ""}</div>`;
   };
   $("#admCases").innerHTML = rows.map(({c, code, d, p}) => `
     <div class="casecard admcard"><a class="admlink" href="#/${form}/${c.slug}">
       <div class="band" style="background:${COLOURS[c.num]}"><small>${form} · Case file ${c.num}</small><b>${esc(c.label)}</b></div>
       <div class="body">
         <div class="code"><small>Team password</small><strong>${code}</strong></div>
-        <div class="meta"><b>Team:</b> ${esc(d.team_name || "Not started")}</div>
+        <div class="meta"><b>Team:</b> ${esc(shortName(d.team_name) || "Not started")}</div>
         <div class="meta"><b>Tabs done:</b> ${p.tabs}/5 · <b>Steps signed off:</b> ${p.signed}/6</div>
         <div class="bar" aria-hidden="true"><i style="width:${Math.round(p.tabs/5*100)}%"></i></div>
         <div class="meta">${p.when ? "Last saved " + esc(p.when) : (d.team_name || p.tabs ? "" : "No work saved yet")}</div>
@@ -590,6 +667,7 @@ async function adminPage(sel){
   const byNum = n => DATA.cases.find(x => x.num === n);
   document.querySelectorAll("[data-addg]").forEach(b => b.onclick = () => { b.disabled = true; addGroup(form, byNum(b.dataset.addg)); });
   document.querySelectorAll("[data-remg]").forEach(b => b.onclick = () => removeGroup(form, byNum(b.dataset.remg)));
+  document.querySelectorAll("[data-reset]").forEach(b => b.onclick = () => { const r = rows.find(x => x.c.slug === b.dataset.reset); if (r) resetCode(form, r.c); });
   setStatus(baseStatus());
 }
 

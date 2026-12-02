@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Kenya 2030 team logs: anyone with the link can read and write team logs.
+    match /kenya2030/{teamId} {
+      allow read: if true;
+      // Only allow team documents named like 7A_1 … 7G_6 (extra groups: 7C_2_2 … 7C_2_9),
+      // plus "_groups", which lists the extra groups the teacher has added. Keep each document small.
+      allow write: if (teamId.matches('^7[A-G]_[1-6](_[2-9])?$') || teamId == '_groups')
+                   && request.resource.data.size() < 400;
+    }
+  }
+}
