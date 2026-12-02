@@ -218,3 +218,24 @@ body.side-open .sidetabs{right:min(720px,94vw);z-index:60}
 .admcard .bar i{display:block;height:100%;background:var(--ok)}
 .cardcode{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;letter-spacing:.12em;color:var(--navy)}
 @media print{.top,.admhead button,.admact,.admtabs,.sidetabs,.panel>.intro,.toast{display:none!important}.admcard{break-inside:avoid}.cases{grid-template-columns:1fr 1fr}}
+
+/* Teacher comments */
+.ctab{background:#6b4fbb}
+.ctab:hover{background:#523a9c}
+.ctab.alert{background:#d93025;animation:cpulse 1.6s ease-in-out infinite}
+@keyframes cpulse{0%,100%{box-shadow:0 0 0 0 rgba(217,48,37,.55)}50%{box-shadow:0 0 0 10px rgba(217,48,37,0)}}
+.cbadge{display:inline-block;writing-mode:horizontal-tb;transform:rotate(180deg);background:#fff;color:#d93025;border-radius:999px;min-width:22px;padding:3px 0;margin-top:8px;font-size:13px;font-weight:700;text-align:center}
+.cbadge[hidden]{display:none}
+.tab .cbell{margin-left:4px;font-size:14px}
+.tab .cbell[hidden]{display:none}
+.tcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff}
+.tcard.new{border-color:#d93025;background:#fff6f5}
+.tcard p{margin:6px 0 10px;white-space:normal}
+.tchead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tchead .help{margin-left:auto}
+.tnew{background:#d93025;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
+.tcbox{border:2px dashed #6b4fbb;border-radius:12px;padding:10px 12px;margin-bottom:16px;background:#f6f3ff}
+.cnote{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-radius:12px;padding:10px 14px;margin-bottom:16px;background:#f6f3ff;border:1px solid #cfc3f2}
+.cnote.new{background:#fff6f5;border-color:#d93025}
+.cnote span{flex:1}
+@media print{.tcbox,.cnote{display:none!important}}

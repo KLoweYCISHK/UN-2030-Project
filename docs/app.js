@@ -72,7 +72,7 @@ const app = $("#app"), statusEl = $("#status");
 let doc = {}, docId = null, unwatch = () => {}, timers = {}, groupCtx = null;
 const groupTabs = $("#groupTabs"), groupPanel = $("#groupPanel"), sdgBtn = $("#sdgTab"), sdgPanel = $("#sdgPanel");
 function setStatus(t){ statusEl.textContent = t; }
-function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("on"); setTimeout(()=>el.classList.remove("on"), 1800); }
+function toast(t, ms=1800){ const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.remove("on"), ms); }
 const baseStatus = () => store.online ? "Saved online" : "Saved on this device";
 
 function save(key, value, now=false){
@@ -259,7 +259,9 @@ function formPage(form){
 const TABS = [
   ["mission","Our team"],["case","Case file"],["indicator","Steps 1–2: Why?"],["research","Step 3: Strategies"],
   ["plan","Steps 4–5: Our plan"],["pitch","Step 6: Pitch"],["words","Key words"]];
-const SIDE = [["checklist","Checklist"],["marks","Mark scheme"]];
+const SIDE = [["checklist","Checklist"],["marks","Mark scheme"],["comments","Teacher comments"]];
+// Sections the teacher can comment on. Saved as tc_<id> (text) and tc_<id>_at (time) in the team's document.
+const CT = [["general","Whole project"],["mission","Our team"],["indicator","Steps 1–2: Why?"],["research","Step 3: Strategies"],["plan","Steps 4–5: Our plan"],["pitch","Step 6: Pitch"],["checklist","Checklist"]];
 
 async function workbook(form, c, tab){
   docId = c.id;
@@ -284,7 +286,7 @@ async function workbook(form, c, tab){
       ${adminPw ? `<a class="btn ghost" href="#/admin/${form}">← Teacher view: ${esc(form)}</a>` : ""}
     </div>
     <div class="tabs" role="tablist" aria-label="Log sections">
-      ${TABS.map(([id,name])=>`<button class="tab" role="tab" id="tab-${id}" aria-controls="panel" aria-selected="${id===active}" tabindex="${id===active?0:-1}" data-tab="${id}">${name}<span class="dot" data-dot="${id}"></span></button>`).join("")}
+      ${TABS.map(([id,name])=>`<button class="tab" role="tab" id="tab-${id}" aria-controls="panel" aria-selected="${id===active}" tabindex="${id===active?0:-1}" data-tab="${id}">${name}<span class="dot" data-dot="${id}"></span><span class="cbell" data-cbell="${id}" hidden title="New teacher comment">💬</span></button>`).join("")}
     </div>
     <section class="panel" id="panel" role="tabpanel" aria-labelledby="tab-${active}"></section>`;
   document.querySelectorAll(".tab").forEach(b=>{
@@ -311,6 +313,8 @@ async function workbook(form, c, tab){
     doc = d;
     document.querySelectorAll("[data-k]").forEach(el => { if (el !== document.activeElement) fill(el); });
     refreshDynamic(); updateDots();
+    // Students reading Teacher comments see a new comment straight away.
+    if (!adminPw && groupPanel.dataset.open === "comments") renderPanel("comments", c, form, false, $("#groupBody"));
   });
 }
 
@@ -454,13 +458,29 @@ function renderPanel(tab, c, form, htmlOnly, target){
     <div class="box b-hint"><ul><li>Everyone in the team gets the team mark for A, B and C.</li><li>D can be marked for each person, as you speak.</li><li>If you read from a script, notes or slides full of words, you cannot reach 7–8 for D.</li><li>Spelling and grammar do not lose marks if your meaning is clear.</li></ul></div>
     ${MS.map(m=>`<div class="sec"><h4>${m[0]} <span class="help" style="display:inline">(${m[1]})</span></h4><table class="t ms"><tbody>
       ${m[2].map((b,i)=>`<tr style="background:${BANDFILL[i]}"><td>${["7–8","5–6","3–4","1–2"][i]}</td><td>${b}</td></tr>`).join("")}</tbody></table></div>`).join("")}${nextPrev()}`,
+  comments: () => {
+    if (adminPw) return `<p class="intro">Write a comment for any section. The team gets an alert and sees it here. Delete the text to remove a comment.</p>
+      ${CT.map(([id,name]) => `<div class="tcard"><label class="f" for="tcs_${id}">${esc(name)}${doc["tc_"+id] ? `<span class="help">Last changed ${esc(when(doc["tc_"+id+"_at"]))}</span>` : ""}</label><textarea id="tcs_${id}" data-k="tc_${id}" rows="3" placeholder="Comment for this section…"></textarea></div>`).join("")}`;
+    const list = CT.filter(([id]) => String(doc["tc_"+id] || "").trim());
+    if (!list.length) return `<p class="intro">No comments yet. When your teacher comments on your work, you will get an alert and the comments will appear here.</p>`;
+    const fresh = unseenComments();
+    return `<p class="intro">Read each comment, then improve that section of your log.</p>` + list.map(([id,name]) => `
+      <div class="tcard${fresh.includes(id) ? " new" : ""}"><div class="tchead"><b>${esc(name)}</b>${fresh.includes(id) ? `<span class="tnew">New</span>` : ""}<span class="help">${esc(when(doc["tc_"+id+"_at"]))}</span></div>
+        <p>${esc(doc["tc_"+id]).replace(/\n/g,"<br>")}</p>
+        ${id !== "general" ? `<a class="btn ghost" href="#/${form}/${c.slug}/${id}">Go to ${esc(name)} →</a>` : ""}</div>`).join("");
+  },
   words: () => `
     <h3>Key words</h3><p class="intro">Use these words in your log and your pitch.</p>
     <div class="gl">${GLOSSARY.map(g=>`<div><b>${g[0]}</b> ${g[1]}<br><span class="help">${g[2]}</span></div>`).join("")}</div>${nextPrev()}`
   };
   if (htmlOnly) return V[tab]();
-  P.innerHTML = V[tab]();
+  // Teacher: comment box at the top of each section. Students: a note when that section has a comment.
+  const inline = !target && CT.some(t => t[0] === tab) ? (adminPw
+    ? `<div class="tcbox"><label class="f" for="tci_${tab}">✎ Teacher comment on this section<span class="help">The team gets an alert and sees it under Teacher comments.</span></label><textarea id="tci_${tab}" data-k="tc_${tab}" rows="2" placeholder="Comment for this section…"></textarea></div>`
+    : `<div data-cnote="${tab}"></div>`) : "";
+  P.innerHTML = inline + V[tab]();
   wire(P);
+  if (tab === "comments" && !adminPw){ markSeen(); }
 }
 
 /* =================== WIRING =================== */
@@ -478,7 +498,7 @@ function wire(root){
   root.querySelectorAll("[data-k]").forEach(el=>{
     fill(el);
     if (el.type === "checkbox") el.addEventListener("change", ()=>{ save(el.dataset.k, el.checked, true); refreshDynamic(); });
-    else el.addEventListener("input", ()=>{ save(el.dataset.k, el.value); if (el.dataset.wc) wordCount(el); refreshDynamic(); });
+    else el.addEventListener("input", ()=>{ save(el.dataset.k, el.value); if (/^tc_[a-z]+$/.test(el.dataset.k)) save(el.dataset.k + "_at", Date.now()); if (el.dataset.wc) wordCount(el); refreshDynamic(); });
   });
   root.querySelectorAll("[data-rate]").forEach(g=>{
     g.querySelectorAll("button").forEach(b=> b.onclick = ()=>{ save(g.dataset.rate, +b.dataset.v, true); refreshDynamic(); });
@@ -523,7 +543,45 @@ function progress(d){
   return { tabs: Object.values(DONE).filter(f=>f(d)).length, signed: STEPS.filter(s=>hasIn(d,"sign_"+s[0])).length,
     when: t ? t.toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "" };
 }
+/* =================== TEACHER COMMENTS =================== */
+const when = t => t ? new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "";
+const seenKey = id => `seen:${docId}:${id}`;
+function unseenComments(){
+  if (adminPw || !docId) return [];
+  return CT.map(t => t[0]).filter(id => String(doc["tc_"+id] || "").trim() && (+doc["tc_"+id+"_at"] || 0) > (+LS.get(seenKey(id)) || 0));
+}
+function markSeen(){ CT.forEach(([id]) => { if (doc["tc_"+id+"_at"]) LS.set(seenKey(id), doc["tc_"+id+"_at"]); }); updateComments(); }
+const alerted = new Set();
+function chime(){
+  try {
+    const a = chime.ctx || (chime.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    [880, 1175].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; o.connect(g); g.connect(a.destination);
+      const t = a.currentTime + i * .18; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .16); o.start(t); o.stop(t + .17); });
+  } catch(e){}
+}
+function updateComments(){
+  if (!groupCtx) return;
+  if (groupPanel.dataset.open === "comments" && !adminPw){
+    // Panel is open: anything new is being read now.
+    CT.forEach(([id]) => { if (doc["tc_"+id+"_at"]) LS.set(seenKey(id), doc["tc_"+id+"_at"]); });
+  }
+  const fresh = unseenComments();
+  const btn = $("#commentTab"), badge = $("[data-cbadge]");
+  btn.classList.toggle("alert", fresh.length > 0);
+  badge.hidden = !fresh.length; badge.textContent = fresh.length;
+  btn.setAttribute("aria-label", fresh.length ? `Teacher comments: ${fresh.length} new` : "Teacher comments");
+  document.querySelectorAll("[data-cbell]").forEach(b => { b.hidden = !fresh.includes(b.dataset.cbell); });
+  document.querySelectorAll("[data-cnote]").forEach(n => {
+    const id = n.dataset.cnote, has = String(doc["tc_"+id] || "").trim();
+    n.innerHTML = has ? `<div class="cnote${fresh.includes(id) ? " new" : ""}"><span>💬 ${fresh.includes(id) ? "<b>New:</b> your" : "Your"} teacher has commented on this section.</span><button class="btn" type="button" data-opencomments>Read comment</button></div>` : "";
+  });
+  document.querySelectorAll("[data-opencomments]").forEach(b => b.onclick = () => sideOpen("comments"));
+  const news = fresh.map(id => `${docId}:${id}:${doc["tc_"+id+"_at"]}`).filter(k => !alerted.has(k));
+  if (news.length){ news.forEach(k => alerted.add(k)); chime(); toast("💬 Your teacher has left a new comment. Open Teacher comments to read it.", 5000); }
+}
+
 function updateDots(){
+  updateComments();
   const tests = { ...Object.fromEntries(Object.entries(DONE).map(([k,f])=>[k,()=>f(doc)])),
     case: () => true, checklist: () => STEPS.every(s=>has("sign_"+s[0])), marks: () => true, words: () => true };
   document.querySelectorAll("[data-dot]").forEach(d=>{
