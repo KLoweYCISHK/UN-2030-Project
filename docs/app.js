@@ -459,15 +459,21 @@ function renderPanel(tab, c, form, htmlOnly, target){
     ${MS.map(m=>`<div class="sec"><h4>${m[0]} <span class="help" style="display:inline">(${m[1]})</span></h4><table class="t ms"><tbody>
       ${m[2].map((b,i)=>`<tr style="background:${BANDFILL[i]}"><td>${["7–8","5–6","3–4","1–2"][i]}</td><td>${b}</td></tr>`).join("")}</tbody></table></div>`).join("")}${nextPrev()}`,
   comments: () => {
-    if (adminPw) return `<p class="intro">Write a comment for any section. The team gets an alert and sees it here. Delete the text to remove a comment.</p>
-      ${CT.map(([id,name]) => `<div class="tcard"><label class="f" for="tcs_${id}">${esc(name)}${doc["tc_"+id] ? `<span class="help">Last changed ${esc(when(doc["tc_"+id+"_at"]))}</span>` : ""}</label><textarea id="tcs_${id}" data-k="tc_${id}" rows="3" placeholder="Comment for this section…"></textarea></div>`).join("")}`;
-    const list = CT.filter(([id]) => String(doc["tc_"+id] || "").trim());
+    if (adminPw) return `<p class="intro">Write a comment for any section. Use • Bullets for each change: students tick each one off when it is done. Delete the text to remove a comment.</p>
+      ${CT.map(([id,name]) => `<div class="tcard"><label class="f" for="tcs_${id}">${esc(name)}${doc["tc_"+id] ? `<span class="help">Last changed ${esc(when(doc["tc_"+id+"_at"]))}${progressNote(id)}</span>` : ""}</label><textarea id="tcs_${id}" data-k="tc_${id}" rows="3" placeholder="Comment for this section…"></textarea></div>`).join("")}`;
+    const list = CT.filter(([id]) => commentItems(id).length);
     if (!list.length) return `<p class="intro">No comments yet. When your teacher comments on your work, you will get an alert and the comments will appear here.</p>`;
     const fresh = unseenComments();
-    return `<p class="intro">Read each comment, then improve that section of your log.</p>` + list.map(([id,name]) => `
+    const open = list.filter(([id]) => todo(id).length), doneAll = [];
+    list.forEach(([id,name]) => commentItems(id).filter(i => i.item && doneList(id).includes(i.text)).forEach(i => doneAll.push([id,name,i.text])));
+    const box = (id, t, on) => `<li${on ? ' class="ticked"' : ""}><label><input type="checkbox" data-ctick="${id}" data-text="${esc(t)}"${on ? " checked" : ""}><span>${esc(t).replace(/\n/g,"<br>")}</span></label></li>`;
+    return (open.length ? `<p class="intro">Make each change, then tick it off. Ticked items disappear.</p>` : `<p class="intro done">✓ All done! You have made every change your teacher suggested.</p>`)
+      + open.map(([id,name]) => `
       <div class="tcard${fresh.includes(id) ? " new" : ""}"><div class="tchead"><b>${esc(name)}</b>${fresh.includes(id) ? `<span class="tnew">New</span>` : ""}<span class="help">${esc(when(doc["tc_"+id+"_at"]))}</span></div>
-        <p>${esc(doc["tc_"+id]).replace(/\n/g,"<br>")}</p>
-        ${id !== "general" ? `<a class="btn ghost" href="#/${form}/${c.slug}/${id}">Go to ${esc(name)} →</a>` : ""}</div>`).join("");
+        ${commentItems(id).filter(i => !i.item).map(i => `<p>${esc(i.text)}</p>`).join("")}
+        <ul class="tlist">${todo(id).map(t => box(id, t, false)).join("")}</ul>
+        ${id !== "general" ? `<a class="btn ghost" href="#/${form}/${c.slug}/${id}">Go to ${esc(name)} →</a>` : ""}</div>`).join("")
+      + (doneAll.length ? `<details class="tdone"><summary>Completed (${doneAll.length})</summary><p class="help">Ticked one by mistake? Untick it to bring it back.</p><ul class="tlist">${doneAll.map(([id,name,t]) => box(id, `${name}: ${t}`, true).replace(`data-text="${esc(name)}: `, 'data-text="')).join("")}</ul></details>` : "");
   },
   words: () => `
     <h3>Key words</h3><p class="intro">Use these words in your log and your pitch.</p>
@@ -480,7 +486,7 @@ function renderPanel(tab, c, form, htmlOnly, target){
     : `<div data-cnote="${tab}"></div>`) : "";
   P.innerHTML = inline + V[tab]();
   wire(P);
-  if (tab === "comments" && !adminPw){ markSeen(); }
+  if (tab === "comments" && !adminPw){ markSeen(); wireTicks(P); }
 }
 
 /* =================== WIRING =================== */
@@ -586,9 +592,36 @@ function progress(d){
 /* =================== TEACHER COMMENTS =================== */
 const when = t => t ? new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "";
 const seenKey = id => `seen:${docId}:${id}`;
+// Each bullet (or numbered) line is a to-do; a comment with no bullets is one to-do. Ticks are saved as tcd_<id>.
+function commentItems(id){
+  const lines = String(doc["tc_"+id] || "").split("\n").map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return [];
+  const isItem = l => LIST_RE.test(l);
+  if (!lines.some(isItem)) return [{item: true, text: lines.join("\n")}];
+  return lines.map(l => isItem(l) ? {item: true, text: l.replace(LIST_RE, "").trim()} : {item: false, text: l}).filter(i => i.text);
+}
+const doneList = id => Array.isArray(doc["tcd_"+id]) ? doc["tcd_"+id] : [];
+const todo = id => commentItems(id).filter(i => i.item && !doneList(id).includes(i.text)).map(i => i.text);
+function progressNote(id){
+  const all = commentItems(id).filter(i => i.item).length, left = todo(id).length;
+  return all ? ` · Team has ticked off ${all - left} of ${all}` : "";
+}
+function wireTicks(P){
+  P.querySelectorAll("[data-ctick]").forEach(cb => cb.onchange = () => {
+    const id = cb.dataset.ctick, t = cb.dataset.text, on = cb.checked;
+    cb.closest("li").classList.toggle("ticked", on);
+    setTimeout(() => {
+      const d = new Set(doneList(id)); on ? d.add(t) : d.delete(t);
+      save("tcd_"+id, [...d], true);
+      if (groupPanel.dataset.open === "comments") renderPanel("comments", groupCtx.c, groupCtx.form, false, $("#groupBody"));
+      updateComments();
+      if (on && !CT.some(([x]) => todo(x).length)) toast("✓ All teacher comments done!", 2500);
+    }, on ? 700 : 0);
+  });
+}
 function unseenComments(){
   if (adminPw || !docId) return [];
-  return CT.map(t => t[0]).filter(id => String(doc["tc_"+id] || "").trim() && (+doc["tc_"+id+"_at"] || 0) > (+LS.get(seenKey(id)) || 0));
+  return CT.map(t => t[0]).filter(id => todo(id).length && (+doc["tc_"+id+"_at"] || 0) > (+LS.get(seenKey(id)) || 0));
 }
 function markSeen(){ CT.forEach(([id]) => { if (doc["tc_"+id+"_at"]) LS.set(seenKey(id), doc["tc_"+id+"_at"]); }); updateComments(); }
 const alerted = new Set();
@@ -612,8 +645,8 @@ function updateComments(){
   btn.setAttribute("aria-label", fresh.length ? `Teacher comments: ${fresh.length} new` : "Teacher comments");
   document.querySelectorAll("[data-cbell]").forEach(b => { b.hidden = !fresh.includes(b.dataset.cbell); });
   document.querySelectorAll("[data-cnote]").forEach(n => {
-    const id = n.dataset.cnote, has = String(doc["tc_"+id] || "").trim();
-    n.innerHTML = has ? `<div class="cnote${fresh.includes(id) ? " new" : ""}"><span>💬 ${fresh.includes(id) ? "<b>New:</b> your" : "Your"} teacher has commented on this section.</span><button class="btn" type="button" data-opencomments>Read comment</button></div>` : "";
+    const id = n.dataset.cnote, has = todo(id).length;
+    n.innerHTML = has ? `<div class="cnote${fresh.includes(id) ? " new" : ""}"><span>💬 ${fresh.includes(id) ? "<b>New:</b> your" : "Your"} teacher has ${has} change${has > 1 ? "s" : ""} for you to make in this section.</span><button class="btn" type="button" data-opencomments>See changes</button></div>` : "";
   });
   document.querySelectorAll("[data-opencomments]").forEach(b => b.onclick = () => sideOpen("comments"));
   const news = fresh.map(id => `${docId}:${id}:${doc["tc_"+id+"_at"]}`).filter(k => !alerted.has(k));

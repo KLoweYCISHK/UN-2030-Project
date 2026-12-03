@@ -245,3 +245,14 @@ body.side-open .sidetabs{right:min(720px,94vw);z-index:60}
 .fmt button{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:8px;padding:3px 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .fmt button:hover{background:var(--blue)}
 @media print{.fmt{display:none!important}}
+
+/* Teacher comments as a to-do list */
+.tlist{list-style:none;margin:8px 0 12px;padding:0}
+.tlist li{margin:0 0 6px;transition:opacity .5s ease}
+.tlist label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;padding:8px 10px;border-radius:10px;background:#fff;border:1px solid var(--line)}
+.tlist input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--ok)}
+.tlist li.ticked span{text-decoration:line-through;color:var(--muted)}
+.tcard .tlist li.ticked{opacity:.35}
+.tdone{margin-top:14px}
+.tdone summary{cursor:pointer;font-weight:600;color:var(--navy)}
+.intro.done{color:var(--ok);font-weight:600}
