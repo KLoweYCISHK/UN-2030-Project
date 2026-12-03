@@ -8,7 +8,7 @@ A web workbook for the Year 7 Kenya 2030 project. Students choose their form (7A
 | `docs/index.html` | The page |
 | `docs/style.css` | The design |
 | `docs/app.js` | Content (case files, checklist, mark scheme) and how the log works |
-| `docs/config.js` | **Your settings: Firebase config, collection name, teacher code** |
+| `docs/config.js` | **Your settings: Firebase config, collection name** |
 | `firestore.rules` | Firestore security rules |
 | `firebase.json` | Firebase Hosting + rules setup |
 
@@ -36,4 +36,4 @@ Note: the site uses JavaScript modules, so it will not work by double-clicking `
 - Case files (indicator, figures, snapshot, research tasks, search ideas): `const DATA` in `app.js`.
 - Forms: `FORMS` in `app.js`.
 - Checklist, pitch rules, pitch planner, mark scheme, key words: the arrays near the top of `app.js`.
-- Teacher code: `docs/config.js`. It is visible in the page source, so it stops casual ticking but is not truly secure.
+- Teacher sign-off: open a team's log from the Teacher view and tick the box under each step on the Checklist. Students only see whether a step is signed off.

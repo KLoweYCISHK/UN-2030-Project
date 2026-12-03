@@ -100,6 +100,8 @@ details summary{cursor:pointer;font-weight:600;color:var(--navy)}
 .step .sb{padding:4px 14px 12px}
 .sign{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:15px}
 .sign input{max-width:160px}
+.sign .tsign{border-bottom:none;padding:6px 0 0;font-weight:600}
+.sign .tsign .help{display:block;font-weight:400}
 .btn{border:none;background:var(--navy);color:#fff;border-radius:10px;padding:10px 16px;cursor:pointer;font-weight:600}
 .btn.ghost{background:#e9edf4;color:var(--navy)}
 .signed{color:var(--ok);font-weight:600}

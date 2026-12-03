@@ -1,6 +1,6 @@
 /* =================== SETTINGS =================== */
-// Edit config.js to connect Firebase and change the teacher code.
-import { FIREBASE_CONFIG, COLLECTION, TEACHER_CODE, ADMIN_HASH, CODE_CHECKS } from "./config.js?v=20261129b";
+// Edit config.js to connect Firebase.
+import { FIREBASE_CONFIG, COLLECTION, ADMIN_HASH, CODE_CHECKS } from "./config.js?v=20261129b";
 const FORMS = ["7A","7B","7C","7D","7E","7F","7G"];
 
 /* =================== CONTENT =================== */
@@ -558,20 +558,24 @@ function refreshDynamic(){
   const ml = $("#mission_line");
   if (ml){ const c = currentCase(); ml.innerHTML = `“Our mission is to improve Kenya’s <b>${esc(c.ind.split(" (")[0].toLowerCase())}</b> from <b>${esc(doc.m_from||"___")}</b> to <b>${esc(doc.m_to||"___")}</b> by 2030, to help achieve <b>${esc(doc.m_sdg||"SDG ___")}</b>.”`; }
   const tl = $("#teamline"); if (tl) tl.textContent = doc.team_name ? "Team: " + shortName(doc.team_name) : "";
+  // Sign-off: only the teacher view shows a tick box. Students just see whether each step is signed off.
   document.querySelectorAll("[data-signwrap]").forEach(w=>{
     const s = w.dataset.signwrap, v = doc["sign_"+s];
-    if (v){ w.innerHTML = `<span class="signed">✓ Signed off by teacher (${esc(v)})</span> <button class="btn ghost" type="button" data-unsign="${s}">Undo</button>`; }
-    else if (!w.querySelector("input")){ w.innerHTML = `<label for="code_${s}">Teacher sign-off:</label><input type="password" id="code_${s}" placeholder="Teacher code" autocomplete="off"><button class="btn" type="button" data-sign="${s}">Sign off</button>`; }
-  });
-  document.querySelectorAll("[data-sign]").forEach(b=> b.onclick = ()=>{
-    const s=b.dataset.sign, inp=$("#code_"+s);
-    if (inp.value.trim() === TEACHER_CODE){ save("sign_"+s, new Date().toLocaleDateString("en-GB"), true); toast("Step "+s+" signed off"); refreshDynamic(); }
-    else { toast("That code is not right"); inp.value=""; }
-  });
-  document.querySelectorAll("[data-unsign]").forEach(b=> b.onclick = ()=>{
-    const s=b.dataset.unsign; const w=document.querySelector(`[data-signwrap="${s}"]`);
-    w.innerHTML = `<label for="ucode_${s}">Teacher code to undo:</label><input type="password" id="ucode_${s}" autocomplete="off"><button class="btn" type="button" id="ub_${s}">Undo sign-off</button>`;
-    $("#ub_"+s).onclick = ()=>{ if ($("#ucode_"+s).value.trim()===TEACHER_CODE){ save("sign_"+s, "", true); w.innerHTML=""; refreshDynamic(); } else toast("That code is not right"); };
+    if (adminPw){
+      const box = w.querySelector("input[data-signbox]");
+      if (!box){
+        w.innerHTML = `<label class="chk tsign"><input type="checkbox" data-signbox="${s}"><span>Teacher sign-off: Step ${s}<span class="help" data-signdate="${s}"></span></span></label>`;
+        w.querySelector("input").onchange = e => {
+          const on = e.target.checked;
+          save("sign_"+s, on ? new Date().toLocaleDateString("en-GB") : "", true);
+          toast(on ? "Step "+s+" signed off" : "Step "+s+" sign-off removed");
+          refreshDynamic();
+        };
+      }
+      w.querySelector("input").checked = !!v;
+      w.querySelector(`[data-signdate="${s}"]`).textContent = v ? `Signed off ${v}` : "";
+    }
+    else w.innerHTML = v ? `<span class="signed">✓ Signed off by teacher (${esc(v)})</span>` : `<span class="help">Waiting for teacher sign-off</span>`;
   });
 }
 const shortName = t => { t = String(t || "").trim(); return t.length > 40 ? t.slice(0, 40) + "…" : t; };

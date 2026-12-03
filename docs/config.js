@@ -20,8 +20,8 @@ export const FIREBASE_CONFIG = {
 // 2. Firestore collection. One document per team, named form_case, e.g. "7C_2".
 export const COLLECTION = "kenya2030";
 
-// 3. Code the teacher types to sign off a step on the checklist.
-export const TEACHER_CODE = "kenya2030";
+// 3. (No longer used: steps are signed off with a tick box in the teacher view.)
+export const TEACHER_CODE = "";
 
 // 4. Teacher view (Home → Teacher login). Only a fingerprint of the admin password is kept here, not the password itself.
 //    Each team's password is worked out from the admin password, so the teacher view always shows the right ones.
