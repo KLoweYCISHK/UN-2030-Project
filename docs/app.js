@@ -490,11 +490,51 @@ function fill(el){
   if (el.dataset.wc) wordCount(el);
 }
 function wordCount(el){
-  const n = (el.value.trim().match(/\S+/g)||[]).length, max = +el.dataset.wc;
+  const n = (el.value.match(/\S+/g)||[]).filter(w => !/^(•|\d+[.)])$/.test(w)).length, max = +el.dataset.wc;
   const out = document.querySelector(`[data-wcfor="${el.id}"]`);
   if (out){ out.textContent = `${n} / ${max} words`; out.classList.toggle("over", n>max); }
 }
+/* =================== BULLET POINTS AND NUMBERED LISTS =================== */
+// Work is still saved as plain text: bullets are "• " and numbers are "1. " at the start of a line.
+const LIST_RE = /^(\s*)(•|\d+[.)])\s/;
+function listTools(ta){
+  if (ta.previousElementSibling && ta.previousElementSibling.classList.contains("fmt")) return;
+  const bar = document.createElement("div"); bar.className = "fmt";
+  bar.innerHTML = `<button type="button" data-fmt="ul" aria-label="Bullet points">• Bullets</button><button type="button" data-fmt="ol" aria-label="Numbered list">1. Numbers</button>`;
+  ta.before(bar);
+  bar.querySelectorAll("button").forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => toggleList(ta, b.dataset.fmt); });
+  ta.addEventListener("keydown", e => {
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing || ta.selectionStart !== ta.selectionEnd) return;
+    const v = ta.value, s = ta.selectionStart, a = v.lastIndexOf("\n", s - 1) + 1, line = v.slice(a, s);
+    const m = line.match(/^(\s*)(•|(\d+)[.)])\s/); if (!m) return;
+    e.preventDefault();
+    if (!line.slice(m[0].length).trim()) ta.setRangeText("", a, s, "end");   // Enter on an empty bullet ends the list
+    else ta.setRangeText("\n" + m[1] + (m[3] ? (+m[3] + 1) + ". " : "• "), s, s, "end");
+    ta.dispatchEvent(new Event("input"));
+  });
+}
+function toggleList(ta, kind){
+  const v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
+  const a = v.lastIndexOf("\n", s - 1) + 1;
+  let b = v.indexOf("\n", e > s && v[e-1] === "\n" ? e - 1 : e); if (b < 0) b = v.length;
+  const lines = v.slice(a, b).split("\n");
+  const isKind = l => kind === "ul" ? /^\s*•\s/.test(l) : /^\s*\d+[.)]\s/.test(l);
+  const off = lines.some(l => l.trim()) && lines.every(l => !l.trim() || isKind(l));
+  let n = 0;
+  const out = lines.map(l => {
+    const bare = l.replace(LIST_RE, "$1");
+    if (off) return bare;
+    if (!l.trim() && lines.length > 1) return l;
+    n++; return (kind === "ul" ? "• " : n + ". ") + bare.trimStart();
+  }).join("\n");
+  ta.value = v.slice(0, a) + out + v.slice(b);
+  ta.focus();
+  if (lines.length === 1) ta.setSelectionRange(a + out.length, a + out.length); else ta.setSelectionRange(a, a + out.length);
+  ta.dispatchEvent(new Event("input"));
+}
+
 function wire(root){
+  root.querySelectorAll("textarea[data-k]").forEach(listTools);
   root.querySelectorAll("[data-k]").forEach(el=>{
     fill(el);
     if (el.type === "checkbox") el.addEventListener("change", ()=>{ save(el.dataset.k, el.checked, true); refreshDynamic(); });

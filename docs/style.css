@@ -239,3 +239,9 @@ body.side-open .sidetabs{right:min(720px,94vw);z-index:60}
 .cnote.new{background:#fff6f5;border-color:#d93025}
 .cnote span{flex:1}
 @media print{.tcbox,.cnote{display:none!important}}
+
+/* Bullet points / numbered lists */
+.fmt{display:flex;gap:6px;margin:0 0 4px}
+.fmt button{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:8px;padding:3px 10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.fmt button:hover{background:var(--blue)}
+@media print{.fmt{display:none!important}}
