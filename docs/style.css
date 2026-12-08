@@ -258,3 +258,14 @@ body.side-open .sidetabs{right:min(720px,94vw);z-index:60}
 .tdone{margin-top:14px}
 .tdone summary{cursor:pointer;font-weight:600;color:var(--navy)}
 .intro.done{color:var(--ok);font-weight:600}
+/* Teacher view: which comment to-dos the team has ticked off */
+.tstat{list-style:none;margin:8px 0 0;padding:0}
+.tstat li{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;margin-bottom:4px;border-radius:8px;border:1px solid var(--line);font-size:14px}
+.tstat li>span:first-child{flex:none;width:18px;font-weight:700}
+.tstat li>span:nth-child(2){flex:1}
+.tstat small{flex:none;color:var(--muted)}
+.tstat li.on{background:#eef8f0}
+.tstat li.on>span:first-child{color:var(--ok)}
+.tstat li.off{background:#fff}
+.cpall{color:var(--ok);font-weight:600}
+.cpopen{color:#b26a00;font-weight:600}

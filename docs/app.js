@@ -312,7 +312,7 @@ async function workbook(form, c, tab){
     }
     doc = d;
     document.querySelectorAll("[data-k]").forEach(el => { if (el !== document.activeElement) fill(el); });
-    refreshDynamic(); updateDots();
+    refreshDynamic(); updateDots(); refreshTickStatus();
     // Students reading Teacher comments see a new comment straight away.
     if (!adminPw && groupPanel.dataset.open === "comments") renderPanel("comments", c, form, false, $("#groupBody"));
   });
@@ -460,7 +460,7 @@ function renderPanel(tab, c, form, htmlOnly, target){
       ${m[2].map((b,i)=>`<tr style="background:${BANDFILL[i]}"><td>${["7–8","5–6","3–4","1–2"][i]}</td><td>${b}</td></tr>`).join("")}</tbody></table></div>`).join("")}${nextPrev()}`,
   comments: () => {
     if (adminPw) return `<p class="intro">Write a comment for any section. Use • Bullets for each change: students tick each one off when it is done. Delete the text to remove a comment.</p>
-      ${CT.map(([id,name]) => `<div class="tcard"><label class="f" for="tcs_${id}">${esc(name)}${doc["tc_"+id] ? `<span class="help">Last changed ${esc(when(doc["tc_"+id+"_at"]))}${progressNote(id)}</span>` : ""}</label><textarea id="tcs_${id}" data-k="tc_${id}" rows="3" placeholder="Comment for this section…"></textarea></div>`).join("")}`;
+      ${CT.map(([id,name]) => `<div class="tcard"><label class="f" for="tcs_${id}">${esc(name)}<span class="help" data-tprog="${id}">${doc["tc_"+id] ? `Last changed ${esc(when(doc["tc_"+id+"_at"]))}${progressNote(id)}` : ""}</span></label><textarea id="tcs_${id}" data-k="tc_${id}" rows="3" placeholder="Comment for this section…"></textarea><div data-tstat="${id}">${tickStatus(id)}</div></div>`).join("")}`;
     const list = CT.filter(([id]) => commentItems(id).length);
     if (!list.length) return `<p class="intro">No comments yet. When your teacher comments on your work, you will get an alert and the comments will appear here.</p>`;
     const fresh = unseenComments();
@@ -482,7 +482,7 @@ function renderPanel(tab, c, form, htmlOnly, target){
   if (htmlOnly) return V[tab]();
   // Teacher: comment box at the top of each section. Students: a note when that section has a comment.
   const inline = !target && CT.some(t => t[0] === tab) ? (adminPw
-    ? `<div class="tcbox"><label class="f" for="tci_${tab}">✎ Teacher comment on this section<span class="help">The team gets an alert and sees it under Teacher comments.</span></label><textarea id="tci_${tab}" data-k="tc_${tab}" rows="2" placeholder="Comment for this section…"></textarea></div>`
+    ? `<div class="tcbox"><label class="f" for="tci_${tab}">✎ Teacher comment on this section<span class="help">The team gets an alert and sees it under Teacher comments.</span></label><textarea id="tci_${tab}" data-k="tc_${tab}" rows="2" placeholder="Comment for this section…"></textarea><div data-tstat="${tab}">${tickStatus(tab)}</div></div>`
     : `<div data-cnote="${tab}"></div>`) : "";
   P.innerHTML = inline + V[tab]();
   wire(P);
@@ -597,18 +597,38 @@ function progress(d){
 const when = t => t ? new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "";
 const seenKey = id => `seen:${docId}:${id}`;
 // Each bullet (or numbered) line is a to-do; a comment with no bullets is one to-do. Ticks are saved as tcd_<id>.
-function commentItems(id){
-  const lines = String(doc["tc_"+id] || "").split("\n").map(l => l.trim()).filter(Boolean);
+function commentItems(id, d = doc){
+  const lines = String(d["tc_"+id] || "").split("\n").map(l => l.trim()).filter(Boolean);
   if (!lines.length) return [];
   const isItem = l => LIST_RE.test(l);
   if (!lines.some(isItem)) return [{item: true, text: lines.join("\n")}];
   return lines.map(l => isItem(l) ? {item: true, text: l.replace(LIST_RE, "").trim()} : {item: false, text: l}).filter(i => i.text);
 }
-const doneList = id => Array.isArray(doc["tcd_"+id]) ? doc["tcd_"+id] : [];
-const todo = id => commentItems(id).filter(i => i.item && !doneList(id).includes(i.text)).map(i => i.text);
+const doneList = (id, d = doc) => Array.isArray(d["tcd_"+id]) ? d["tcd_"+id] : [];
+const todo = (id, d = doc) => commentItems(id, d).filter(i => i.item && !doneList(id, d).includes(i.text)).map(i => i.text);
 function progressNote(id){
   const all = commentItems(id).filter(i => i.item).length, left = todo(id).length;
   return all ? ` · Team has ticked off ${all - left} of ${all}` : "";
+}
+// Teacher view: each to-do with ✓ (ticked by the team) or ○ (still to do).
+function tickStatus(id){
+  const items = commentItems(id).filter(i => i.item);
+  if (!items.length) return "";
+  const done = doneList(id);
+  return `<ul class="tstat">${items.map(i => { const on = done.includes(i.text);
+    return `<li class="${on ? "on" : "off"}"><span aria-hidden="true">${on ? "✓" : "○"}</span><span>${esc(i.text).replace(/\n/g,"<br>")}</span><small>${on ? "Ticked off" : "Not yet"}</small></li>`; }).join("")}</ul>`;
+}
+function refreshTickStatus(){
+  if (!adminPw) return;
+  document.querySelectorAll("[data-tstat]").forEach(el => el.innerHTML = tickStatus(el.dataset.tstat));
+  document.querySelectorAll("[data-tprog]").forEach(el => { const id = el.dataset.tprog;
+    el.textContent = doc["tc_"+id] ? `Last changed ${when(doc["tc_"+id+"_at"])}${progressNote(id)}` : ""; });
+}
+// Overview card: comment to-dos ticked off across every section.
+function commentProgress(d){
+  let all = 0, left = 0;
+  CT.forEach(([id]) => { all += commentItems(id, d).filter(i => i.item).length; left += todo(id, d).length; });
+  return { all, done: all - left };
 }
 function wireTicks(P){
   P.querySelectorAll("[data-ctick]").forEach(cb => cb.onchange = () => {
@@ -724,20 +744,21 @@ async function adminPage(sel){
   const h = location.hash;
   const rows = await Promise.all(allGroups(form).map(async c => {
     const [code, d] = await Promise.all([teamCode(c.id), store.get(c.id).catch(()=>({}))]);
-    return { c, code, d, p: progress(d) };
+    return { c, code, d, p: progress(d), cp: commentProgress(d) };
   }));
   if (location.hash !== h) return;
   const actions = (c, d) => {
     const n = groupCount(form, c.num), last = c.g === n;
     return `<div class="admact"><button class="btn ghost" type="button" data-reset="${c.slug}">↻ Reset password</button>${last ? `<button class="btn ghost" type="button" data-addg="${c.num}">＋ Add another group</button>${n > 1 ? `<button class="btn ghost" type="button" data-remg="${c.num}">Remove ${esc(c.label)}</button>` : ""}` : ""}</div>`;
   };
-  $("#admCases").innerHTML = rows.map(({c, code, d, p}) => `
+  $("#admCases").innerHTML = rows.map(({c, code, d, p, cp}) => `
     <div class="casecard admcard"><a class="admlink" href="#/${form}/${c.slug}">
       <div class="band" style="background:${COLOURS[c.num]}"><small>${form} · Case file ${c.num}</small><b>${esc(c.label)}</b></div>
       <div class="body">
         <div class="code"><small>Team password</small><strong>${code}</strong></div>
         <div class="meta"><b>Team:</b> ${esc(shortName(d.team_name) || "Not started")}</div>
         <div class="meta"><b>Tabs done:</b> ${p.tabs}/5 · <b>Steps signed off:</b> ${p.signed}/6</div>
+        <div class="meta"><b>Comments:</b> ${cp.all ? `<span class="${cp.done === cp.all ? "cpall" : "cpopen"}">${cp.done}/${cp.all} ticked off</span>` : "No comments"}</div>
         <div class="bar" aria-hidden="true"><i style="width:${Math.round(p.tabs/5*100)}%"></i></div>
         <div class="meta">${p.when ? "Last saved " + esc(p.when) : (d.team_name || p.tabs ? "" : "No work saved yet")}</div>
       </div></a>${actions(c, d)}</div>`).join("");
